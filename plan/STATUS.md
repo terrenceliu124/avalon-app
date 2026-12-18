@@ -1,35 +1,13 @@
-# Status
-Last updated: 2026-03-01
-Current phase: Phase 4 — Role reveal + night phase UI
-Completed phases: Phase 1 (server scaffold), Phase 2 (role logic), Phase 3 (client scaffold + lobby UI)
+# 项目状态
 
-## Completed
-- [x] Phase 1: server/package.json, server/server.js, server/gameManager.js, tests (13 passing)
-- [x] Phase 2: server/gameLogic.js, tests (24 passing)
-- [x] Phase 3: client scaffold, HomePage, LobbyPage, 19 client tests passing
-- Total: 37 server tests + 19 client tests = 56 tests, all green
+当前基线为 main 的 v0.3（977eece）。已实现从建房、角色分配、夜晚、组队、投票、任务到刺杀和终局的流程。完整多人流程尚待实机验收。
 
-## Phase 3 files created
-- client/package.json
-- client/vite.config.js (proxy /socket.io → localhost:3001)
-- client/index.html
-- client/src/setupTests.js
-- client/src/main.jsx
-- client/src/socket.js (singleton, autoConnect: false)
-- client/src/context/GameContext.jsx (GameProvider, useGame, GameContext export)
-- client/src/App.jsx (routes by room.phase: null→HomePage, lobby→LobbyPage, else placeholder)
-- client/src/pages/HomePage.jsx (create/join room form)
-- client/src/pages/LobbyPage.jsx (player list, role checkboxes, start game)
-- client/src/__tests__/HomePage.test.jsx (9 tests)
-- client/src/__tests__/LobbyPage.test.jsx (10 tests)
+## 最近一次本地验证
 
-## Phase 4 next steps
-1. Create client/src/pages/RoleRevealPage.jsx
-   - Shows player's role card (name, team, description)
-   - Host sees "Advance to Night" button
-2. Create client/src/pages/NightPage.jsx
-   - Shows nightVision info (who player sees and labels)
-   - Host sees "Advance to Team Proposal" button
-3. Update App.jsx to route role_reveal → RoleRevealPage, night → NightPage
-4. Create client/src/__tests__/RoleRevealPage.test.jsx
-5. Create client/src/__tests__/NightPage.test.jsx
+- 后端 Jest 通过 37/37，覆盖 gameLogic 和 gameManager。
+- 前端 Vitest 通过 26/31。5 项失败均在 InfoPanelScrollability.test.js，详见[已知问题](BUGS.md)。
+- 前端生产构建、首页响应和 Socket.IO 握手通过。未验证线上部署。
+
+## 下一步
+
+优先处理开局和重连时的身份信息隔离。按[开发流程](WORKFLOW.md)执行，具体顺序见[待办](BACKLOG.md)。原有[功能清单](FEATURE_LIST.md)仍需逐项核对。
