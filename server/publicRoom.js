@@ -1,0 +1,33 @@
+// Clients only need submission presence to restore progress after a reconnect.
+function submitted(entries) {
+  return Object.fromEntries(Object.keys(entries).map(name => [name, null]));
+}
+
+function publicRoom(room) {
+  const {
+    code, phase, host, selectedRoles, showVotingHistory, missionResults,
+    rejectionCount, currentMission, leaderIndex, proposedTeam,
+  } = room;
+  const snapshot = {
+    code, phase, host, selectedRoles, showVotingHistory, missionResults,
+    rejectionCount, currentMission, leaderIndex, proposedTeam,
+    players: room.players.map(({ id, name, isHost, isBot, connected, avatar }) =>
+      ({ id, name, isHost, isBot, connected, avatar })),
+    votes: submitted(room.votes),
+    questCards: submitted(room.questCards),
+    history: room.history.map(record => {
+      if (record.type === 'vote' && showVotingHistory === false) {
+        const { votes, ...summary } = record;
+        return summary;
+      }
+      return record;
+    }),
+  };
+  if (phase === 'game_over') {
+    const { winner, gameOverReason, assassinationTarget, revealedPlayers } = room;
+    Object.assign(snapshot, { winner, gameOverReason, assassinationTarget, revealedPlayers });
+  }
+  return snapshot;
+}
+
+module.exports = { publicRoom };

@@ -28,6 +28,7 @@ export default function QuestPage() {
   const [pendingCard, setPendingCard] = useState(null);
 
   function handleCard(card) {
+    if (!socket.connected || !navigator.onLine) return;
     if (pendingCard !== null) return;
     setPendingCard(card);
     socket.emit('submit_quest_card', { roomCode, card });

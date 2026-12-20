@@ -1,4 +1,5 @@
 import React from 'react';
+import { clearSeat } from '../seatStorage';
 import { useGame } from '../context/GameContext';
 import MissionTrack from '../components/MissionTrack';
 import { PAGE_BACKGROUND, cardScrollStyle, cardTexturedStyle } from '../assets';
@@ -53,6 +54,7 @@ export default function GameOverPage() {
           className="btn btn-ghost"
           onClick={() => {
             window.history.replaceState({}, '', window.location.pathname);
+            clearSeat(true);
             dispatch({ type: 'RESET' });
           }}
         >

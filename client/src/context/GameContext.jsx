@@ -1,20 +1,6 @@
-import React, { createContext, useContext, useEffect, useReducer } from 'react';
+import React, { createContext, useContext, useEffect, useReducer, useRef } from 'react';
 import socket from '../socket';
-
-function safeLSGet(key) {
-  try { return localStorage.getItem(key); } catch { return null; }
-}
-
-function safeSsGet(key) {
-  try { return sessionStorage.getItem(key); } catch { return null; }
-}
-
-function hasSavedSession() {
-  try {
-    const saved = JSON.parse(safeSsGet('avalon_player') || 'null');
-    return !!(saved && saved.playerName && saved.roomCode);
-  } catch { return false; }
-}
+import { currentSeat, saveSeat, prepareRetry, clearSeat, forgetSeat } from '../seatStorage';
 
 const initialState = {
   room: null,
@@ -26,18 +12,18 @@ const initialState = {
   questProgress: null,
   voteResult: null,
   questResult: null,
-  devMode: safeLSGet('avalon_dev_mode') === 'true',
+  devMode: false,
   devWinner: null,
-  devAuthed: false,
-  reconnecting: hasSavedSession(),
+  reconnecting: !!currentSeat(),
   allRooms: null,
 };
 
 function reducer(state, action) {
   switch (action.type) {
     case 'ROOM_JOINED':
-      return { ...state, room: action.room, player: action.player, roomCode: action.code, error: null, reconnecting: false };
+      return { ...initialState, devMode: state.devMode, room: action.room, player: action.player, roomCode: action.code, error: null, reconnecting: false };
     case 'ROOM_UPDATED':
+      if (state.roomCode !== action.room.code || state.reconnecting) return state;
       return {
         ...state,
         room: action.room,
@@ -63,18 +49,14 @@ function reducer(state, action) {
       return { ...state, questResult: { fails: action.fails, questFailed: action.questFailed } };
     case 'SET_RECONNECTING':
       return { ...state, reconnecting: action.value };
-    case 'SET_DEV_MODE':
-      localStorage.setItem('avalon_dev_mode', action.value ? 'true' : 'false');
-      return { ...state, devMode: action.value };
     case 'SET_DEV_WINNER':
       return { ...state, devWinner: action.value };
     case 'SET_DEV_AUTHED':
-      return { ...state, devAuthed: action.value };
+      return { ...state, devMode: action.value, devWinner: null, allRooms: null };
     case 'SET_ALL_ROOMS':
       return { ...state, allRooms: action.rooms };
     case 'RESET':
-      sessionStorage.removeItem('avalon_player');
-      return { ...initialState, devMode: state.devMode, devAuthed: state.devAuthed, reconnecting: false };
+      return { ...initialState, devMode: state.devMode, reconnecting: false };
     default:
       return state;
   }
@@ -84,33 +66,74 @@ export const GameContext = createContext(null);
 
 export function GameProvider({ children }) {
   const [state, dispatch] = useReducer(reducer, initialState);
+  const resumeHandler = useRef(null);
 
   useEffect(() => {
+    let retryTimer;
+    let syncing = false;
     function handleConnect() {
-      console.log('[socket] connected, id=', socket.id);
-      const saved = sessionStorage.getItem('avalon_player');
-      if (saved) {
-        try {
-          const { playerName, roomCode } = JSON.parse(saved);
-          if (playerName && roomCode) {
-            console.log(`[rejoin] attempting rejoin: player="${playerName}" room="${roomCode}"`);
-            dispatch({ type: 'SET_RECONNECTING', value: true });
-            socket.emit('rejoin_room', { roomCode, playerName });
-          }
-        } catch {
-          console.log('[rejoin] bad session data, clearing');
-          sessionStorage.removeItem('avalon_player');
-          dispatch({ type: 'SET_RECONNECTING', value: false });
-        }
-      } else {
-        console.log('[socket] connected, no saved session');
+      restore(currentSeat());
+    }
+    function restore(seat) {
+      if (!seat) return;
+      if (!socket.connected) {
+        dispatch({ type: 'SET_ERROR', message: 'Waiting for network. Please retry shortly.' });
+        return;
+      }
+      dispatch({ type: 'SET_RECONNECTING', value: true });
+      try {
+        socket.emit('rejoin_room', prepareRetry(seat));
+        clearTimeout(retryTimer);
+        retryTimer = setTimeout(() => socket.io.engine?.close(), 8000);
+      } catch {
+        clearSeat();
+        dispatch({ type: 'RESET' });
+        dispatch({ type: 'SET_ERROR', message: 'Browser storage unavailable.' });
       }
     }
+    resumeHandler.current = restore;
 
-    socket.connect();
+    function syncOnReturn() {
+      if (document.hidden || !currentSeat() || syncing || retryTimer) return;
+      if (!socket.connected) {
+        socket.connect();
+        return;
+      }
+      syncing = true;
+      const { roomCode } = currentSeat();
+      const id = socket.id;
+      socket.timeout(5000).emit('sync_room', { roomCode }, (error, snapshot) => {
+        syncing = false;
+        if (!socket.connected || socket.id !== id || currentSeat()?.roomCode !== roomCode) return;
+        if (error || !snapshot?.room) return socket.io.engine?.close();
+        const { room, player, nightVision } = snapshot;
+        if (room.phase === 'game_over') {
+          const seat = currentSeat();
+          forgetSeat({ ...seat, resumeToken: seat.backup });
+        }
+        dispatch({ type: 'ROOM_UPDATED', room });
+        dispatch({ type: 'ROLE_ASSIGNED', player, nightVision });
+      });
+    }
 
+    function stopRetry() {
+      clearTimeout(retryTimer);
+      retryTimer = null;
+    }
+
+    function goOffline() {
+      if (currentSeat() && socket.connected) socket.io.engine?.close();
+    }
+
+    window.addEventListener('offline', goOffline);
+    document.addEventListener('visibilitychange', syncOnReturn);
+    window.addEventListener('online', syncOnReturn);
+    window.addEventListener('pageshow', syncOnReturn);
     socket.on('connect', handleConnect);
     socket.on('disconnect', (reason) => {
+      stopRetry();
+      if (currentSeat()) dispatch({ type: 'SET_RECONNECTING', value: true });
+      dispatch({ type: 'SET_DEV_AUTHED', value: false });
       console.log('[socket] disconnected:', reason);
     });
     socket.on('connect_error', (err) => {
@@ -123,29 +146,37 @@ export function GameProvider({ children }) {
       console.log('[socket] reconnected after', n, 'attempt(s)');
     });
 
-    socket.on('room_created', ({ code, player, room }) => {
-      sessionStorage.setItem('avalon_player', JSON.stringify({ playerName: player.name, roomCode: code, avatar: player.avatar }));
-      dispatch({ type: 'ROOM_JOINED', code, player, room });
-    });
-
-    socket.on('room_joined', ({ code, player, room }) => {
-      sessionStorage.setItem('avalon_player', JSON.stringify({ playerName: player.name, roomCode: code, avatar: player.avatar }));
-      dispatch({ type: 'ROOM_JOINED', code, player, room });
-    });
-
-    socket.on('rejoined', ({ room, player }) => {
-      console.log(`[rejoin] SUCCESS: back in room ${room.code} as "${player.name}" (phase: ${room.phase})`);
-      sessionStorage.setItem('avalon_player', JSON.stringify({ playerName: player.name, roomCode: room.code, avatar: player.avatar }));
+    function receiveSeat(data) {
+      stopRetry();
+      const { player, room, rejoinToken } = data;
+      if (saveSeat(data)) socket.emit('seat_saved', { roomCode: room.code, rejoinToken });
       dispatch({ type: 'ROOM_JOINED', code: room.code, player, room });
-    });
+    }
 
-    socket.on('rejoin_failed', ({ reason } = {}) => {
-      console.log('[rejoin] FAILED:', reason);
-      sessionStorage.removeItem('avalon_player');
-      dispatch({ type: 'SET_RECONNECTING', value: false });
+    socket.on('room_created', receiveSeat);
+    socket.on('room_joined', receiveSeat);
+    socket.on('rejoined', receiveSeat);
+    socket.on('session_replaced', () => {
+      stopRetry();
+      clearSeat();
+      dispatch({ type: 'SET_DEV_AUTHED', value: false });
+      dispatch({ type: 'RESET' });
+      dispatch({ type: 'SET_ERROR', message: 'Your seat moved to another session.' });
+    });
+    socket.on('rejoin_failed', ({ active } = {}) => {
+      stopRetry();
+      clearSeat(!active);
+      dispatch({ type: 'RESET' });
+      dispatch({ type: 'SET_ERROR', message: active
+        ? 'This seat is active in another tab. Close it and retry in a moment.'
+        : 'Room session expired. Please join again.' });
     });
 
     socket.on('room_updated', ({ room }) => {
+      if (retryTimer) return;
+      const seat = currentSeat();
+      if (seat && seat.roomCode !== room.code) return;
+      if (seat && room.phase === 'game_over') forgetSeat({ ...seat, resumeToken: seat.backup });
       dispatch({ type: 'ROOM_UPDATED', room });
     });
 
@@ -181,7 +212,15 @@ export function GameProvider({ children }) {
       dispatch({ type: 'SET_ERROR', message });
     });
 
+    socket.connect();
     return () => {
+      resumeHandler.current = null;
+      stopRetry();
+      window.removeEventListener('offline', goOffline);
+      document.removeEventListener('visibilitychange', syncOnReturn);
+      window.removeEventListener('online', syncOnReturn);
+      window.removeEventListener('pageshow', syncOnReturn);
+      socket.off('session_replaced');
       socket.off('connect', handleConnect);
       socket.off('disconnect');
       socket.off('connect_error');
@@ -219,7 +258,7 @@ export function GameProvider({ children }) {
   }, [state.roomCode]);
 
   return (
-    <GameContext.Provider value={{ state, dispatch, socket }}>
+    <GameContext.Provider value={{ state, dispatch, socket, resume: seat => resumeHandler.current?.(seat) }}>
       {children}
     </GameContext.Provider>
   );

@@ -11,7 +11,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/socket.io': {
-        target: 'http://localhost:3001',
+        target: process.env.SOCKET_PROXY_TARGET || 'http://localhost:3001',
         ws: true,
       },
     },

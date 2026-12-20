@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useGame } from '../context/GameContext';
-import MissionTrack from '../components/MissionTrack';
+import { useConcealOnHide } from '../components/useConcealOnHide';
 import { PAGE_BACKGROUND, getRoleCard, ROLE_CARDS, cardScrollStyle, cardTexturedStyle } from '../assets';
 
 const ROLE_DESCRIPTIONS = {
@@ -18,6 +18,7 @@ export default function RoleRevealPage() {
   const { socket, state } = useGame();
   const { room, player, roomCode } = state;
   const [revealed, setRevealed] = useState(false);
+  useConcealOnHide(React.useCallback(() => setRevealed(null), []));
 
   const myPlayer = room.players.find(p => p.name === player?.name);
   const isHost = myPlayer?.isHost;
@@ -44,13 +45,13 @@ export default function RoleRevealPage() {
 
         {cardImg ? (
           <div className="flip-card-wrap" onClick={() => setRevealed(r => !r)}>
-            <div className={`flip-card-inner${revealed ? ' revealed' : ''}`}>
+            <div style={revealed === null ? { transition: 'none' } : undefined} className={`flip-card-inner${revealed ? ' revealed' : ''}`}>
               <div className="flip-card-face flip-card-face--back">
                 {backImg
                   ? <img src={backImg} alt="card back" />
                   : <div className="flip-card-back-design" />}
               </div>
-              <div className="flip-card-face flip-card-face--front">
+              <div aria-hidden={!revealed} className="flip-card-face flip-card-face--front">
                 <img src={cardImg} alt={role} />
               </div>
             </div>

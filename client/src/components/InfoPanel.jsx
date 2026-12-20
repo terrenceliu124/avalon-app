@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useConcealOnHide } from './useConcealOnHide';
 import { useGame } from '../context/GameContext';
 import MissionTrack from './MissionTrack';
 import { getRoleCard } from '../assets';
@@ -148,6 +149,26 @@ function HistoryTab({ history, showVotingHistory }) {
 }
 
 function RoomTab({ room, roomCode, isCurrentUserHost, socket, devMode, devWinner, dispatch }) {
+  const [showLogin, setShowLogin] = useState(false);
+  const [loginError, setLoginError] = useState(false);
+
+  useEffect(() => {
+    function clearLogin() {
+      setShowLogin(false);
+      setLoginError(false);
+    }
+    function onAuth({ success }) {
+      if (success) clearLogin();
+      else setLoginError(true);
+    }
+    socket.on('dev_auth_result', onAuth);
+    socket.on('disconnect', clearLogin);
+    return () => {
+      socket.off('dev_auth_result', onAuth);
+      socket.off('disconnect', clearLogin);
+    };
+  }, [socket]);
+
   const [copied, setCopied] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
   const leader = room.players[room.leaderIndex];
@@ -212,7 +233,7 @@ function RoomTab({ room, roomCode, isCurrentUserHost, socket, devMode, devWinner
                 )}
                 {p.isHost && <span className="badge" style={{ background: '#2a2a1a', color: '#e2b96f' }}>Host</span>}
                 {p.isBot && <span className="badge badge-bot">Bot</span>}
-                {isCurrentUserHost && !p.isBot && !p.isHost && (
+                {isCurrentUserHost && !p.isBot && !p.isHost && p.connected !== false && (
                   <button
                     className="btn btn-ghost"
                     style={{ minHeight: 'unset', padding: '3px 10px', fontSize: '0.75rem', marginTop: 0, width: 'auto' }}
@@ -233,8 +254,17 @@ function RoomTab({ room, roomCode, isCurrentUserHost, socket, devMode, devWinner
         <label style={{ position: 'relative', display: 'inline-block', width: 40, height: 22, cursor: 'pointer' }}>
           <input
             type="checkbox"
-            checked={!!devMode}
-            onChange={() => dispatch({ type: 'SET_DEV_MODE', value: !devMode })}
+            aria-label="Dev Mode"
+            checked={devMode || showLogin}
+            onChange={() => {
+              if (devMode) {
+                socket.emit('logout_dev');
+                dispatch({ type: 'SET_DEV_AUTHED', value: false });
+              } else {
+                setLoginError(false);
+                setShowLogin(!showLogin);
+              }
+            }}
             style={{ opacity: 0, width: 0, height: 0, position: 'absolute' }}
           />
           <span style={{
@@ -249,6 +279,19 @@ function RoomTab({ room, roomCode, isCurrentUserHost, socket, devMode, devWinner
           }} />
         </label>
       </div>
+
+      {showLogin && !devMode && (
+        <form onSubmit={event => {
+          event.preventDefault();
+          const input = event.currentTarget.elements.passkey;
+          socket.emit('verify_dev_passkey', { passkey: input.value.trim() });
+          input.value = '';
+        }}>
+          <input type="password" name="passkey" aria-label="Developer passkey" placeholder="Enter passkey" required />
+          <button className="btn btn-primary" type="submit">Unlock Dev Mode</button>
+          {loginError && <p role="alert">Invalid passkey or developer access disabled.</p>}
+        </form>
+      )}
 
       {devMode && room.phase === 'game_over' && (
         <div style={{ marginTop: 10 }}>
@@ -298,6 +341,11 @@ export default function InfoPanel() {
   const [closing, setClosing] = useState(false);
   const isLobby = room?.phase === 'lobby';
   const [activeTab, setActiveTab] = useState('role');
+
+  useConcealOnHide(React.useCallback(() => {
+    setOpen(false);
+    setClosing(false);
+  }, []));
 
   function closePanel() {
     setClosing(true);

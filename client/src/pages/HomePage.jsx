@@ -1,15 +1,23 @@
 import React, { useState, useEffect } from 'react';
+import { availableSeats, forgetSeat } from '../seatStorage';
 import { useGame } from '../context/GameContext';
 import { PAGE_BACKGROUND, cardTexturedStyle } from '../assets';
 
 export default function HomePage() {
-  const { socket, state, dispatch } = useGame();
+  const { socket, state, dispatch, resume } = useGame();
   const params = new URLSearchParams(window.location.search);
-  const urlRoomCode = params.get('room') || '';
+  const [urlRoomCode] = useState(() => params.get('room') || '');
   const [playerName, setPlayerName] = useState('');
   const [roomCode, setRoomCode] = useState(urlRoomCode.toUpperCase());
   const [mode, setMode] = useState(urlRoomCode ? 'join' : 'create'); // 'create' | 'join'
   const [pending, setPending] = useState(false);
+  const [seats, setSeats] = useState(() => availableSeats(urlRoomCode));
+  useEffect(() => {
+    const refresh = () => setSeats(availableSeats(urlRoomCode));
+    refresh();
+    window.addEventListener('storage', refresh);
+    return () => window.removeEventListener('storage', refresh);
+  }, [urlRoomCode, state.error]);
 
   // Pre-fill from sessionStorage
   useEffect(() => {
@@ -64,6 +72,17 @@ export default function HomePage() {
         <p style={{ textAlign: 'center', marginBottom: 24, color: '#888' }}>The Resistance</p>
 
         {state.error && <div className="error-msg" role="alert">{state.error}</div>}
+
+        {seats.map(seat => (
+          <div key={seat.roomCode + ':' + seat.playerName} style={{ marginBottom: 16 }}>
+            <p>{seat.playerName} · {seat.roomCode}</p>
+            <button className="btn btn-primary" onClick={() => resume(seat)}>Resume game</button>
+            <button className="btn btn-ghost" onClick={() => {
+              forgetSeat(seat);
+              setSeats(availableSeats(urlRoomCode));
+            }}>Forget on this device</button>
+          </div>
+        ))}
 
         <div className="tab-row">
           <button

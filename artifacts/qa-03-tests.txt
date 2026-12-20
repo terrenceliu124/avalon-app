@@ -1,0 +1,29 @@
+
+> avalon-client@0.1.0 test:e2e
+> playwright test --reporter=list --trace off
+
+[WebServer] (node:12746) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 14 tests using 1 worker
+
+(node:12748) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   1 e2e/admin.e2e.js:6:1 › admin dashboard relocks after a network interruption during a five-player session (5.2s)
+  ✓   2 e2e/auth.e2e.js:45:1 › five players: host survives reconnect and reload, unverified sessions stay out (3.2s)
+  ✓   3 e2e/auth.e2e.js:111:1 › admin requires server configuration and fresh authorization per connection (221ms)
+  ✓   4 e2e/party.e2e.js:22:1 › host transfer survives refresh, extended absence and return (9.4s)
+  ✓   5 e2e/party.e2e.js:61:1 › a second link failure before rejoin acknowledgement preserves the seat (4.9s)
+  ✓   6 e2e/party.e2e.js:100:1 › a frozen guest catches up and can reopen a closed game tab (2.9s)
+  ✓   7 e2e/phone.e2e.js:27:1 › switching away conceals an open role card and private information panel (2.6s)
+  ✓   8 e2e/phone.e2e.js:45:1 › three slow reconnects then an accidental tab close preserve a submitted vote (14.2s)
+  ✓   9 e2e/phone.e2e.js:100:1 › returning after missing the deal restores the correct private card (2.1s)
+  ✓  10 e2e/phone.e2e.js:127:1 › a second tab cannot take an occupied seat and forgetting removes the shortcut (3.2s)
+(node:13030) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  11 e2e/info-panel.e2e.js:17:1 › small-screen game info scrolls independently and keeps tabs and close accessible (3.2s)
+  ✓  12 e2e/multiplayer.e2e.js:25:1 › five players keep private roles across reload, quests and final reveal (18.2s)
+  ✓  13 e2e/multiplayer.e2e.js:93:1 › submitted vote and quest card stay private and locked across host reloads (6.9s)
+  ✓  14 e2e/recovery.e2e.js:5:1 › host and voter reconnect together mid-vote without losing their seats or votes (6.6s)
+
+  14 passed (1.4m)

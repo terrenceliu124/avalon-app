@@ -146,7 +146,7 @@ export default function LobbyPage() {
   }
 
   function handleStart() {
-    const hasForced = Object.keys(forcedRoles).length > 0;
+    const hasForced = devMode && Object.keys(forcedRoles).length > 0;
     socket.emit('start_game', { roomCode, ...(hasForced ? { forcedRoles } : {}) });
   }
 

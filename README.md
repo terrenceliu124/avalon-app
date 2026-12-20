@@ -63,7 +63,8 @@ A real-time, in-person assistant for the **Avalon** board game. Players join fro
 - **Full game flow** — lobby → role reveal → night → team proposal ↔ voting → quest → assassination → game over
 - **Private role delivery** — each player sees only their own role and night vision info
 - **Bot support** — fill empty seats with bots (always approve votes, always play success)
-- **Rejoin on refresh** — tab refresh or reopening the app reconnects you to your existing session
+- **Return to the table** — refresh the original tab or choose **Resume game** after reopening the same site in the same browser. The offline credential lasts four hours while the room exists. Anyone using that browser can use an offline seat, so choose **Forget on this device** on shared devices.
+- **Host handover** — in-game hosts have 30 seconds after the server detects a disconnect to return. After that the next connected human can take over. Lobby transfers remain immediate. If everybody leaves, the server can remove the room after five minutes.
 - **Avatar picker** — choose an emoji avatar that follows you through the game
 - **Share room link** — Web Share API with clipboard fallback; URL param `?room=XXXX` pre-fills the join field
 - **Info panel** — slide-out panel available throughout the game with Role (role + night vision), History (vote & quest logs), and Room (player list + host transfer + share link) tabs
@@ -99,6 +100,8 @@ cd server
 npm install
 node server.js          # Runs on http://localhost:3001
 ```
+
+Set a fresh, private `DEV_PASSKEY` in the server process environment to enable `/admin` and Game Info → Room → Dev Mode. Missing or blank values disable both. Use a new value on deployment because the historical fallback appeared in source control. Never put this value in Vite variables or the client. Reconnect requires fresh admin authentication. Ordinary players do not need this setting.
 
 ### 2. Start the client
 
@@ -232,8 +235,8 @@ The host can pass host duties to any human (non-bot) player at any phase: tap **
 | Event | Payload | Description |
 |-------|---------|-------------|
 | `create_room` | `{ playerName, avatar }` | Host creates a new room |
-| `join_room` | `{ roomCode, playerName, avatar }` | Player joins or rejoins |
-| `rejoin_room` | `{ roomCode, playerName }` | Auto-rejoin on page refresh |
+| `join_room` | `{ roomCode, playerName, avatar }` | Player joins the lobby |
+| `rejoin_room` | `{ roomCode, playerName, rejoinToken }` | Restore the original seat and rotate its credential |
 | `update_roles` | `{ roomCode, selectedRoles }` | Host configures optional roles |
 | `add_bots` | `{ roomCode, one? }` | Fill to 5 players (or add 1) with bots |
 | `start_game` | `{ roomCode }` | Host starts; triggers role assignment |

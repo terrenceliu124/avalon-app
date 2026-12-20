@@ -1,0 +1,9 @@
+{
+  "withoutConfiguration": true,
+  "wrong": false,
+  "correct": true,
+  "authorizedList": "all_rooms",
+  "playerRecovery": "rejoined",
+  "newConnectionList": "all_rooms",
+  "replacedConnectionList": "error"
+}

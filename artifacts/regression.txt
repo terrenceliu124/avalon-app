@@ -1,0 +1,22 @@
+
+> avalon-client@0.1.0 test:e2e
+> playwright test --reporter=list --trace off
+
+[WebServer] (node:9105) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 7 tests using 1 worker
+
+(node:9107) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/admin.e2e.js:6:1 › admin dashboard relocks after a network interruption during a five-player session (3.7s)
+  ✓  2 e2e/auth.e2e.js:45:1 › five players: host survives reconnect and reload, unverified sessions stay out (4.0s)
+  ✓  3 e2e/auth.e2e.js:111:1 › admin requires server configuration and fresh authorization per connection (214ms)
+(node:9288) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  4 e2e/info-panel.e2e.js:17:1 › small-screen game info scrolls independently and keeps tabs and close accessible (4.0s)
+  ✓  5 e2e/multiplayer.e2e.js:25:1 › five players keep private roles across reload, quests and final reveal (18.7s)
+  ✓  6 e2e/multiplayer.e2e.js:93:1 › submitted vote and quest card stay private and locked across host reloads (8.7s)
+  ✓  7 e2e/recovery.e2e.js:5:1 › host and voter reconnect together mid-vote without losing their seats or votes (5.2s)
+
+  7 passed (46.5s)

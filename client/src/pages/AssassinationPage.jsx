@@ -9,10 +9,6 @@ export default function AssassinationPage() {
   const { room, player, roomCode } = state;
 
   const isAssassin = player?.role === 'Assassin';
-  const assassinName = isAssassin
-    ? player.name
-    : room.players.find(p => p.role === 'Assassin')?.name;
-
   const [target, setTarget] = useState('');
   const [submitted, setSubmitted] = useState(false);
 
@@ -20,6 +16,7 @@ export default function AssassinationPage() {
   const candidates = room.players.filter(p => p.name !== player?.name);
 
   function handleAssassinate() {
+    if (!socket.connected || !navigator.onLine) return;
     if (!target || submitted) return;
     setSubmitted(true);
     socket.emit('assassinate', { roomCode, targetName: target });
@@ -63,7 +60,7 @@ export default function AssassinationPage() {
           </>
         ) : (
           <p className="waiting">
-            The Assassin ({assassinName}) deliberates. All fates hang in the balance…
+            The Assassin deliberates. All fates hang in the balance…
           </p>
         )}
       </div>

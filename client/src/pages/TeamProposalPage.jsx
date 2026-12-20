@@ -23,6 +23,7 @@ export default function TeamProposalPage() {
   }
 
   function handleSubmit() {
+    if (!socket.connected || !navigator.onLine) return;
     if (selected.length !== required || submitted) return;
     setSubmitted(true);
     socket.emit('propose_team', { roomCode, team: selected });

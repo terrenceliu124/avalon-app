@@ -201,9 +201,8 @@ function RoomDetail({ detail, onBack, onRefresh }) {
 }
 
 export default function AdminPage() {
-  const { socket } = useGame();
+  const { socket, state: { devMode: authed } } = useGame();
   const [passkey, setPasskey] = useState('');
-  const [authed, setAuthed] = useState(false);
   const [rooms, setRooms] = useState([]);
   const [logs, setLogs] = useState([]);
   const [authError, setAuthError] = useState('');
@@ -243,11 +242,30 @@ export default function AdminPage() {
     function onServerLog(entry) { setLogs(prev => [...prev, entry]); }
     function onRoomDetail(detail) { setSelectedRoom(detail); }
 
+    function onAuth({ success }) {
+      setAuthPending(false);
+      setPasskey('');
+      setAuthError(success ? '' : 'Incorrect passkey.');
+    }
+    function resetAccess() {
+      setRooms([]);
+      setLogs([]);
+      setSelectedRoom(null);
+      setPasskey('');
+      setAuthPending(false);
+      setAuthError('');
+    }
+    socket.on('disconnect', resetAccess);
+    socket.on('session_replaced', resetAccess);
+    socket.on('dev_auth_result', onAuth);
     socket.on('all_rooms', onRooms);
     socket.on('server_logs', onServerLogs);
     socket.on('server_log', onServerLog);
     socket.on('room_detail', onRoomDetail);
     return () => {
+      socket.off('disconnect', resetAccess);
+      socket.off('session_replaced', resetAccess);
+      socket.off('dev_auth_result', onAuth);
       socket.off('all_rooms', onRooms);
       socket.off('server_logs', onServerLogs);
       socket.off('server_log', onServerLog);
@@ -264,11 +282,6 @@ export default function AdminPage() {
     if (!passkey.trim() || authPending) return;
     setAuthPending(true);
     setAuthError('');
-    socket.once('dev_auth_result', ({ success }) => {
-      setAuthPending(false);
-      if (success) { setPasskey(''); setAuthed(true); }
-      else { setAuthError('Incorrect passkey.'); setPasskey(''); }
-    });
     socket.emit('verify_dev_passkey', { passkey: passkey.trim() });
   }
 

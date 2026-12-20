@@ -1,0 +1,10 @@
+Running 1 test using 1 worker
+
+Ada role_reveal: exposed players 0 / 5 fields: id, name, isHost, isBot, connected
+Ben role_reveal: exposed players 0 / 5 fields: id, name, isHost, isBot, connected
+Cam role_reveal: exposed players 0 / 5 fields: id, name, isHost, isBot, connected
+Dan role_reveal: exposed players 0 / 5 fields: id, name, isHost, isBot, connected
+Eve role_reveal: exposed players 0 / 5 fields: id, name, isHost, isBot, connected
+  ✓  1 e2e/multiplayer.e2e.js:59:1 › five players keep private roles across reload, quests and final reveal (18.7s)
+
+  1 passed (19.8s)

@@ -23,6 +23,7 @@ export default function VotingPage() {
         .map(p => ({ name: p.name, connected: p.connected !== false }));
 
   function handleVote(approve) {
+    if (!socket.connected || !navigator.onLine) return;
     if (pendingVote !== null) return;
     setPendingVote(approve);
     socket.emit('submit_vote', { roomCode, vote: approve });

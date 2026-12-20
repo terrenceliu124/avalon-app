@@ -4,3 +4,9 @@ client/dist
 .git
 *.md
 plan/
+
+# Keep local credentials and QA recordings out of deployment builds.
+**/.env*
+artifacts/
+client/test-results/
+client/playwright-report/

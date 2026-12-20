@@ -1,0 +1,29 @@
+{
+  "viewport": {
+    "width": 375,
+    "height": 667
+  },
+  "chrome": "159.0.8154.108",
+  "top": {
+    "top": 0,
+    "range": 274,
+    "headerTop": 109.40625,
+    "activeTab": "Room",
+    "background": "hidden"
+  },
+  "bottom": {
+    "top": 274,
+    "range": 274,
+    "headerTop": 109.40625,
+    "activeTab": "Room",
+    "background": "hidden"
+  },
+  "history": {
+    "top": 0,
+    "range": 0,
+    "headerTop": 418,
+    "activeTab": "History",
+    "background": "hidden"
+  },
+  "closedOverflow": ""
+}

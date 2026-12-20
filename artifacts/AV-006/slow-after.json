@@ -1,0 +1,23 @@
+{
+  "samples": [
+    {
+      "cycle": 1,
+      "observedMs": 2867,
+      "seats": 5,
+      "votes": 1
+    },
+    {
+      "cycle": 2,
+      "observedMs": 2868,
+      "seats": 5,
+      "votes": 1
+    },
+    {
+      "cycle": 3,
+      "observedMs": 1859,
+      "seats": 5,
+      "votes": 1
+    }
+  ],
+  "resumedVoteAndReachedQuest": true
+}

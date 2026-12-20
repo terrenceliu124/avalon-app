@@ -63,7 +63,7 @@ Phase transitions are driven by socket events from the host. After every transit
 
 **Routing:** `App.jsx` switches on `room.phase` — no router library, just a switch statement.
 
-**Persistence:** On connect, `GameContext` reads `sessionStorage` key `avalon_player` (`{ playerName, roomCode }`) and emits `rejoin_room` to recover from page refreshes.
+**Persistence:** On connect, `GameContext` reads `sessionStorage` key `avalon_player` (`{ playerName, roomCode, rejoinToken }`) and emits `rejoin_room` to recover from page refreshes. The server rotates the credential on successful rejoin. Configure DEV_PASSKEY on the server for developer tools, and authenticate again after a disconnect.
 
 **Transient state:** `voteResult`, `questResult`, `voteProgress`, and `questProgress` in context are cleared on every `ROOM_UPDATED` dispatch, so overlays and progress counters disappear automatically when the next phase starts.
 
