@@ -100,13 +100,14 @@ function deleteRoom(roomCode) {
   rooms.delete(roomCode);
 }
 
-function cleanupExpiredRooms(ttlMs) {
+function cleanupExpiredRooms(ttlMs, gameTtlMs = 4 * 60 * 60 * 1000) {
   const now = Date.now();
   let count = 0;
   for (const [code, room] of rooms) {
-    if (room.gameOverAt && now - room.gameOverAt > ttlMs) {
-      rooms.delete(code); count++;
-    } else if (room.emptyAt && now - room.emptyAt > ttlMs) {
+    const inactiveSince = room.gameOverAt ?? room.emptyAt;
+    const ttl = room.phase === 'lobby' || room.phase === 'game_over' || room.gameOverAt != null
+      ? ttlMs : gameTtlMs;
+    if (inactiveSince != null && now - inactiveSince >= ttl) {
       rooms.delete(code); count++;
     }
   }

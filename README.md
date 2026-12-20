@@ -64,7 +64,7 @@ A real-time, in-person assistant for the **Avalon** board game. Players join fro
 - **Private role delivery** — each player sees only their own role and night vision info
 - **Bot support** — fill empty seats with bots (always approve votes, always play success)
 - **Return to the table** — refresh the original tab or choose **Resume game** after reopening the same site in the same browser. The offline credential lasts four hours while the room exists. Anyone using that browser can use an offline seat, so choose **Forget on this device** on shared devices.
-- **Host handover** — in-game hosts have 30 seconds after the server detects a disconnect to return. After that the next connected human can take over. Lobby transfers remain immediate. If everybody leaves, the server can remove the room after five minutes.
+- **Host handover** — in-game hosts have 30 seconds after the server detects a disconnect to return. After that the next connected human can take over. Lobby transfers remain immediate. Empty active games stay in memory for four hours. Empty lobbies and finished games expire after five minutes. Returning players need a valid seat credential. After 60 seconds offline, the host can permanently replace a player with a bot via Game Info → Room.
 - **Avatar picker** — choose an emoji avatar that follows you through the game
 - **Share room link** — Web Share API with clipboard fallback; URL param `?room=XXXX` pre-fills the join field
 - **Info panel** — slide-out panel available throughout the game with Role (role + night vision), History (vote & quest logs), and Room (player list + host transfer + share link) tabs

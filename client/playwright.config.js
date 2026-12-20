@@ -17,7 +17,7 @@ export default defineConfig({
     actionTimeout: 8000,
   },
   webServer: [
-    { command: 'node ../server/server.js', env: { PORT: '3109', HOST_GRACE_MS: process.env.REAL_GRACE ? '' : '5000', DEV_PASSKEY: process.env.AVALON_E2E_KEY }, url: api + '/health' },
+    { command: 'node ../server/server.js', env: { PORT: '3109', BOT_GRACE_MS: '1000', HOST_GRACE_MS: process.env.REAL_GRACE ? '' : '5000', DEV_PASSKEY: process.env.AVALON_E2E_KEY }, url: api + '/health' },
     { command: 'npm run dev -- --host 127.0.0.1 --port 5179 --strictPort',
       env: { SOCKET_PROXY_TARGET: api }, url: baseURL },
   ],

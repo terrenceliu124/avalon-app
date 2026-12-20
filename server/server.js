@@ -1,3 +1,4 @@
+const { replaceOffline, graceMs } = require('./absence');
 const { publicRoom } = require('./publicRoom');
 const express = require('express');
 const http = require('http');
@@ -77,6 +78,7 @@ io.on('connection', (socket) => {
     }
     player.id = socket.id;
     player.connected = true;
+    delete player.replaceAt;
     delete room.emptyAt;
     if (room.host === oldId) room.host = socket.id;
     socket.join(room.code);
@@ -299,8 +301,24 @@ io.on('connection', (socket) => {
     if (room.host !== socket.id) return socket.emit('error', { message: 'Only host can advance' });
     if (room.phase !== 'role_reveal') return;
     room.phase = 'night';
+    delete room.ceremony;
     serverLog('phase', `room ${roomCode} → night`);
     io.to(roomCode).emit('room_updated', { room: publicRoom(room) });
+  });
+
+  socket.on('night_checkpoint', data => {
+    const room = getRoom(data?.roomCode);
+    if (!room || room.phase !== 'night' || room.host !== socket.id) return;
+    if (data.reset) {
+      delete room.ceremony;
+      return;
+    }
+    const { step, repeatIdx, intervalIdx, done } = data;
+    const total = room.selectedRoles.includes('Percival') ? 10 : 7;
+    if (![step, repeatIdx, intervalIdx].every(Number.isInteger) ||
+        step < 0 || step >= total || repeatIdx < 0 || repeatIdx > 2 ||
+        intervalIdx < 0 || intervalIdx > 3) return;
+    room.ceremony = { step, repeatIdx, intervalIdx, done: done === true && step === total - 1 };
   });
 
   socket.on('advance_to_team_proposal', ({ roomCode }) => {
@@ -320,9 +338,12 @@ io.on('connection', (socket) => {
 
   // --- Team proposal ---
 
-  socket.on('propose_team', ({ roomCode, team }) => {
+  socket.on('propose_team', ({ roomCode, team, round }) => {
     const room = getRoom(roomCode);
     if (!room) return socket.emit('error', { message: 'Room not found' });
+    if (round !== undefined && round !== room.history.length) {
+      return socket.emit('error', { message: 'This round has ended' });
+    }
     if (room.phase !== 'team_proposal') return socket.emit('error', { message: 'Not in team proposal phase' });
     const leader = room.players[room.leaderIndex];
     if (!leader || leader.id !== socket.id) return socket.emit('error', { message: 'Only the leader can propose a team' });
@@ -346,9 +367,12 @@ io.on('connection', (socket) => {
 
   // --- Voting ---
 
-  socket.on('submit_vote', ({ roomCode, vote }) => {
+  socket.on('submit_vote', ({ roomCode, vote, round }, ack) => {
     const room = getRoom(roomCode);
     if (!room) return socket.emit('error', { message: 'Room not found' });
+    if (round !== undefined && round !== room.history.length) {
+      return socket.emit('error', { message: 'This round has ended' });
+    }
     if (room.phase !== 'voting') return socket.emit('error', { message: 'Not in voting phase' });
 
     if (typeof vote !== 'boolean')
@@ -359,6 +383,7 @@ io.on('connection', (socket) => {
     if (room.votes[player.name] !== undefined) return socket.emit('error', { message: 'Already voted' });
 
     room.votes[player.name] = vote;
+    if (typeof ack === 'function') ack(true);
     serverLog('vote', `room ${roomCode} — ${player.name} voted`);
 
     _resolveVotes(room, roomCode);
@@ -366,9 +391,12 @@ io.on('connection', (socket) => {
 
   // --- Quest phase ---
 
-  socket.on('submit_quest_card', ({ roomCode, card }) => {
+  socket.on('submit_quest_card', ({ roomCode, card, round }, ack) => {
     const room = getRoom(roomCode);
     if (!room) return socket.emit('error', { message: 'Room not found' });
+    if (round !== undefined && round !== room.history.length) {
+      return socket.emit('error', { message: 'This round has ended' });
+    }
     if (room.phase !== 'quest') return socket.emit('error', { message: 'Not in quest phase' });
 
     if (card !== 'success' && card !== 'fail')
@@ -385,6 +413,7 @@ io.on('connection', (socket) => {
     }
 
     room.questCards[player.name] = card;
+    if (typeof ack === 'function') ack(true);
     serverLog('quest', `room ${roomCode} — ${player.name} played a card`);
 
     _resolveQuest(room, roomCode);
@@ -392,9 +421,12 @@ io.on('connection', (socket) => {
 
   // --- Assassination ---
 
-  socket.on('assassinate', ({ roomCode, targetName }) => {
+  socket.on('assassinate', ({ roomCode, targetName, round }) => {
     const room = getRoom(roomCode);
     if (!room) return socket.emit('error', { message: 'Room not found' });
+    if (round !== undefined && round !== room.history.length) {
+      return socket.emit('error', { message: 'This round has ended' });
+    }
     if (room.phase !== 'assassination') return socket.emit('error', { message: 'Not in assassination phase' });
 
     const assassin = room.players.find(p => p.role === 'Assassin');
@@ -453,6 +485,26 @@ io.on('connection', (socket) => {
     io.to(roomCode).emit('room_updated', { room: publicRoom(room) });
   });
 
+  socket.on('replace_offline_player', (request, ack) => {
+    const room = getRoom(request?.roomCode);
+    const name = request?.targetPlayerName;
+    const error = replaceOffline(room, socket.id, name);
+    if (typeof ack === 'function') ack({ error });
+    if (error) return;
+
+    if (room.phase === 'team_proposal' && room.players[room.leaderIndex].isBot) {
+      advanceToHumanLeader(room);
+    }
+    if (room.phase === 'assassination' && room.players.some(p => p.isBot && p.role === 'Assassin')) {
+      _autoBotAssassinate(room);
+    }
+    serverLog('room', `room ${room.code} — bot took over offline seat "${name}"`);
+    io.to(room.code).emit('room_updated', { room: publicRoom(room) });
+    // Reuse normal resolution, including result overlays and idempotent bot actions.
+    if (room.phase === 'voting') _autoBotVotes(room, room.code);
+    else if (room.phase === 'quest') _autoBotQuestCards(room, room.code);
+  });
+
   // --- Disconnect ---
 
   socket.on('disconnect', () => {
@@ -463,6 +515,7 @@ io.on('connection', (socket) => {
       const player = found.room.players.find(p => p.id === socket.id);
       if (player) {
         player.connected = false;
+        player.replaceAt = Date.now() + graceMs;
         serverLog('disconnect', `"${player.name}" marked offline in room ${found.code}`);
 
         if (player.isHost) {

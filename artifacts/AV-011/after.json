@@ -1,0 +1,9 @@
+{
+  "initialVotes": 4,
+  "offline": 2,
+  "offered": true,
+  "confirmations": 2,
+  "reachedNextProposal": true,
+  "rejectPreserved": true,
+  "finalVotes": 5
+}

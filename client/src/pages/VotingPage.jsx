@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React from 'react';
+import { useSubmission } from '../components/useSubmission';
 import { useGame } from '../context/GameContext';
 import MissionHeader from '../components/MissionHeader';
 import TokenButton from '../components/TokenButton';
@@ -6,12 +7,12 @@ import { PAGE_BACKGROUND, cardTexturedStyle } from '../assets';
 import { getRequiredPlayers } from '../gameUtils';
 
 export default function VotingPage() {
-  const { socket, state } = useGame();
-  const { room, player, roomCode, voteProgress, voteResult } = state;
+  const { state } = useGame();
+  const { room, player, voteProgress, voteResult } = state;
+  const { send, pending: pendingVote, confirmed, warning } = useSubmission('submit_vote', 'vote');
 
-  const hasVoted = room.votes && player && room.votes[player.name] !== undefined;
+  const hasVoted = confirmed || room.votes && player && room.votes[player.name] !== undefined;
   const team = room.proposedTeam || [];
-  const [pendingVote, setPendingVote] = useState(null);
 
   const totalPlayers = room.players.length;
   const voteCount = voteProgress?.voteCount ?? Object.keys(room.votes || {}).length;
@@ -22,12 +23,7 @@ export default function VotingPage() {
         .filter(p => !p.isBot && (!room.votes || room.votes[p.name] === undefined))
         .map(p => ({ name: p.name, connected: p.connected !== false }));
 
-  function handleVote(approve) {
-    if (!socket.connected || !navigator.onLine) return;
-    if (pendingVote !== null) return;
-    setPendingVote(approve);
-    socket.emit('submit_vote', { roomCode, vote: approve });
-  }
+  const handleVote = send;
 
   const bgStyle = PAGE_BACKGROUND ? { backgroundImage: `url(${PAGE_BACKGROUND})` } : undefined;
 
@@ -67,6 +63,7 @@ export default function VotingPage() {
           <p style={{ fontSize: '0.8rem', color: '#888', marginBottom: 12 }}>2 fail cards required to fail this quest</p>
         )}
 
+        {warning && <p role="alert">{warning}</p>}
         {hasVoted ? (
           <p className="waiting">Your vote is cast. Awaiting the others…</p>
         ) : (

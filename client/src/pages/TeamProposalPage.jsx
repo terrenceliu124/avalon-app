@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useSubmission } from '../components/useSubmission';
 import { useGame } from '../context/GameContext';
 import PlayerCard from '../components/PlayerCard';
 import MissionHeader from '../components/MissionHeader';
@@ -6,15 +7,15 @@ import { PAGE_BACKGROUND, cardTexturedStyle } from '../assets';
 import { getRequiredPlayers } from '../gameUtils';
 
 export default function TeamProposalPage() {
-  const { socket, state } = useGame();
-  const { room, player, roomCode } = state;
+  const { state } = useGame();
+  const { room, player } = state;
+  const { send, pending: submitted, warning } = useSubmission('propose_team', 'team');
 
   const leader = room.players[room.leaderIndex];
   const isLeader = leader?.name === player?.name;
   const required = getRequiredPlayers(room.players.length, room.currentMission);
 
   const [selected, setSelected] = useState([]);
-  const [submitted, setSubmitted] = useState(false);
 
   function togglePlayer(name) {
     setSelected(prev =>
@@ -23,10 +24,7 @@ export default function TeamProposalPage() {
   }
 
   function handleSubmit() {
-    if (!socket.connected || !navigator.onLine) return;
-    if (selected.length !== required || submitted) return;
-    setSubmitted(true);
-    socket.emit('propose_team', { roomCode, team: selected });
+    send(selected);
   }
 
   const bgStyle = PAGE_BACKGROUND ? { backgroundImage: `url(${PAGE_BACKGROUND})` } : undefined;
@@ -56,9 +54,10 @@ export default function TeamProposalPage() {
                 />
               ))}
             </div>
+            {warning && <p role="alert">{warning}</p>}
             <button
               className="btn btn-primary"
-              disabled={selected.length !== required || submitted}
+              disabled={selected.length !== required || submitted !== null}
               onClick={handleSubmit}
             >
               {submitted ? 'Sending…' : `Send Proposal (${selected.length}/${required})`}

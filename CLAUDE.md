@@ -156,10 +156,10 @@ The host's Night page runs a step-by-step voice-over ceremony. Steps are built d
 export const NIGHT_CEREMONY_CONFIG = {
   STEP_REPEAT_COUNT: 1,              // times to repeat each audio clip per step
   STEP_INTERVAL_MS: 2500,            // pause between steps (ms)
-  FALLBACK_STEP_DURATION_MS: 3000,   // auto-advance wait when audio file is missing
+  FALLBACK_STEP_DURATION_MS: 3000,   // legacy setting, no automatic skip on media failure
 };
 ```
-Missing audio files are handled gracefully — the sequencer falls back to a timer so the ceremony works with no files present.
+Missing or interrupted audio pauses the ceremony. The host can replay the current instruction or read it aloud and advance manually.
 
 **Non-host players** see only a "Eyes closed" waiting screen during the night phase — no role or vision info is shown until `team_proposal`.
 

@@ -1,25 +1,23 @@
 import React, { useState } from 'react';
+import { useSubmission } from '../components/useSubmission';
 import { useGame } from '../context/GameContext';
 import MissionTrack from '../components/MissionTrack';
 import PlayerCard from '../components/PlayerCard';
 import { PAGE_BACKGROUND, cardScrollStyle, cardTexturedStyle } from '../assets';
 
 export default function AssassinationPage() {
-  const { socket, state } = useGame();
-  const { room, player, roomCode } = state;
+  const { state } = useGame();
+  const { room, player } = state;
+  const { send, pending: submitted, warning } = useSubmission('assassinate', 'targetName');
 
   const isAssassin = player?.role === 'Assassin';
   const [target, setTarget] = useState('');
-  const [submitted, setSubmitted] = useState(false);
 
   // Assassin picks from non-evil players (excluding themselves)
   const candidates = room.players.filter(p => p.name !== player?.name);
 
   function handleAssassinate() {
-    if (!socket.connected || !navigator.onLine) return;
-    if (!target || submitted) return;
-    setSubmitted(true);
-    socket.emit('assassinate', { roomCode, targetName: target });
+    send(target);
   }
 
   const bgStyle = PAGE_BACKGROUND ? { backgroundImage: `url(${PAGE_BACKGROUND})` } : undefined;
@@ -50,9 +48,10 @@ export default function AssassinationPage() {
                 />
               ))}
             </div>
+            {warning && <p role="alert">{warning}</p>}
             <button
               className="btn btn-danger"
-              disabled={!target || submitted}
+              disabled={!target || submitted !== null}
               onClick={handleAssassinate}
             >
               {submitted ? 'Striking…' : `Assassinate ${target || '...'}`}

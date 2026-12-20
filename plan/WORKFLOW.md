@@ -73,3 +73,9 @@ npm --prefix client run test:e2e -- --repeat-each=3
 优先处理整桌停滞、掉线后丢座位、误关标签页、身份意外公开、重复计票等影响一局能否继续的问题。以独立浏览器会话验证其他玩家看到的状态。模拟结果与真机结果分开说明，真机重点关注切换聊天应用、系统锁屏、网络切换及夜间语音。
 
 运行 `npm --prefix client run test:e2e -- phone.e2e.js party.e2e.js`。默认测试把房主宽限期加速至 5 秒，运行 `REAL_GRACE=1 npm --prefix client run test:e2e -- party.e2e.js -g "host transfer"` 使用服务端默认宽限期。仅在重新采集证据时设置 PHONE_EVIDENCE 或 QA_STAGE，保留早期报告。
+
+## Sprint 4 复验
+
+在项目根目录运行 `npm --prefix client run test:e2e -- absence.e2e.js interruptions.e2e.js host-audio.e2e.js multiplayer.e2e.js --trace off`。对比基线为 01ca0cb。只有重新采集时才设置 ABSENCE_EVIDENCE 和 INTERRUPTION_STAGE，值为 before 或 after。基线使用单独目录运行同一测试，指定 EVIDENCE_DIR 和 INTERRUPTION_DIR 到对应证据目录。测试数据全部为虚构玩家。
+
+房主替换入口默认等待 60 秒；自动化测试用 BOT_GRACE_MS 缩短到 1 秒。全员离线测试仅在独立服务端触发模拟时钟清理。夜间暂停测试验证实际媒体元素状态、交接与进度。真机验收还需检查真实来电、锁屏、蓝牙设备和切换应用。

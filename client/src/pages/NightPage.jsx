@@ -115,75 +115,96 @@ function HostNightView({ socket, room, roomCode, bgStyle }) {
   const steps = buildCeremonySteps(room.selectedRoles || []);
   const total = steps.length;
 
-  const [playState, setPlayState] = useState('idle'); // 'idle' | 'playing' | 'done'
-  const [stepIndex, setStepIndex] = useState(0);
-  const [intervalIdx, setIntervalIdx] = useState(0); // default 3s
-  const [repeatIdx,   setRepeatIdx]   = useState(0); // default 1×
+  const saved = room.ceremony;
+  const [playState, setPlayState] = useState(saved ? (saved.done ? 'done' : 'paused') : 'idle');
+  const [stepIndex, setStepIndex] = useState(saved?.step ?? 0);
+  const [intervalIdx, setIntervalIdx] = useState(saved?.intervalIdx ?? 0);
+  const [repeatIdx, setRepeatIdx] = useState(saved?.repeatIdx ?? 0);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const seqRef = useRef({ timeout: null, cancelled: false });
-  const audioRef = useRef(null);
+  const run = useRef(null);
 
   function stopSequencer() {
-    seqRef.current.cancelled = true;
-    if (audioRef.current) { audioRef.current.pause(); audioRef.current.src = ''; }
-    if (seqRef.current.timeout) { clearTimeout(seqRef.current.timeout); seqRef.current.timeout = null; }
+    const active = run.current;
+    if (!active) return;
+    run.current = null;
+    clearTimeout(active.timer);
+    const audio = active.audio;
+    audio.onpause = audio.onended = audio.onerror = null;
+    audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
   }
 
-  function startSequencer() {
+  function pauseSequencer() {
+    if (!run.current) return;
     stopSequencer();
-    // Create the Audio element here — directly inside the user gesture handler — so iOS
-    // Safari grants autoplay permission for all subsequent .play() calls on this element.
-    audioRef.current = new Audio();
-    seqRef.current = { timeout: null, cancelled: false };
-    setPlayState('playing');
-    setStepIndex(0);
-
-    const intervalMs  = INTERVAL_OPTIONS[intervalIdx];
-    const repeatCount = REPEAT_OPTIONS[repeatIdx];
-    const fallbackMs  = intervalMs + 500;
-
-    function advance(idx) {
-      if (seqRef.current.cancelled) return;
-      if (idx >= steps.length) { setPlayState('done'); return; }
-
-      setStepIndex(idx);
-      const step = steps[idx];
-
-      const playRepeat = (r) => {
-        if (seqRef.current.cancelled) return;
-        const audio = audioRef.current;
-
-        // Guard: call onDone at most once per playRepeat invocation (prevents double-advance
-        // when both onerror and play().catch() fire for a missing file).
-        let handled = false;
-        const onDone = () => {
-          if (seqRef.current.cancelled || handled) return;
-          handled = true;
-          if (r < repeatCount - 1) {
-            seqRef.current.timeout = setTimeout(() => playRepeat(r + 1), 500);
-          } else {
-            seqRef.current.timeout = setTimeout(() => advance(idx + 1), intervalMs);
-          }
-        };
-
-        audio.onended = onDone;
-        audio.onerror = () => {
-          seqRef.current.timeout = setTimeout(onDone, fallbackMs);
-        };
-        // Reuse the single Audio element by swapping src — keeps iOS autoplay unlock intact.
-        audio.src = step.audioSrc;
-        audio.play().catch(() => {
-          seqRef.current.timeout = setTimeout(onDone, fallbackMs);
-        });
-      };
-
-      playRepeat(0);
-    }
-
-    advance(0);
+    setPlayState('paused');
   }
 
-  useEffect(() => () => stopSequencer(), []);
+  function checkpoint(step, done = false) {
+    if (socket.connected) socket.emit('night_checkpoint', { roomCode, step, intervalIdx, repeatIdx, done });
+  }
+
+  // Start from a user gesture. Replay the interrupted instruction in full so
+  // no player misses the beginning of a spoken instruction.
+  function startSequencer(first = 0) {
+    stopSequencer();
+    if (first >= total) {
+      checkpoint(total - 1, true);
+      setPlayState('done');
+      return;
+    }
+    const audio = new Audio();
+    const active = { audio, timer: null };
+    run.current = active;
+    setPlayState('playing');
+
+    function play(index, repeat) {
+      if (run.current !== active) return;
+      if (index >= total) {
+        stopSequencer();
+        checkpoint(total - 1, true);
+        setPlayState('done');
+        return;
+      }
+      setStepIndex(index);
+      checkpoint(index);
+      const clip = {};
+      const current = () => run.current === active && active.clip === clip;
+      active.clip = clip;
+      const interrupted = () => {
+        if (current()) pauseSequencer();
+      };
+      audio.onpause = () => {
+        if (!audio.ended && audio.paused) interrupted();
+      };
+      audio.onerror = interrupted;
+      audio.onended = () => {
+        if (!current()) return;
+        active.clip = null;
+        clearTimeout(active.timer);
+        const again = repeat + 1 < REPEAT_OPTIONS[repeatIdx];
+        active.timer = setTimeout(() => play(again ? index : index + 1, again ? repeat + 1 : 0),
+          again ? 500 : INTERVAL_OPTIONS[intervalIdx]);
+      };
+      audio.src = steps[index].audioSrc;
+      // A stalled media request may never produce an error or an ended event.
+      active.timer = setTimeout(interrupted, 30000);
+      audio.play().catch(interrupted);
+    }
+    play(first, 0);
+  }
+
+  useEffect(() => {
+    const hide = () => { if (document.hidden) pauseSequencer(); };
+    document.addEventListener('visibilitychange', hide);
+    window.addEventListener('pagehide', pauseSequencer);
+    return () => {
+      document.removeEventListener('visibilitychange', hide);
+      window.removeEventListener('pagehide', pauseSequencer);
+      stopSequencer();
+    };
+  }, []);
 
   const progressPct = playState !== 'idle' ? ((stepIndex + 1) / total) * 100 : 0;
 
@@ -286,7 +307,7 @@ function HostNightView({ socket, room, roomCode, bgStyle }) {
           </>
         )}
 
-        {playState === 'playing' && (
+        {(playState === 'playing' || playState === 'paused') && (
           <p style={{ fontSize: '1.05rem', lineHeight: 1.6, marginBottom: 16 }}>
             {steps[stepIndex].text}
           </p>
@@ -298,19 +319,32 @@ function HostNightView({ socket, room, roomCode, bgStyle }) {
           </p>
         )}
 
-        <div className="btn-row">
+        {playState === 'paused' && (
+          <div>
+            <p role="status">Paused. Resume to replay this instruction.</p>
+            <button className="btn btn-primary" onClick={() => startSequencer(stepIndex)}>Resume ceremony</button>
+            <button className="btn btn-ghost" onClick={() => startSequencer(stepIndex + 1)}>I read this aloud · Next</button>
+          </div>
+        )}
+
+        <div className="btn-row" style={playState === 'paused' ? { marginTop: 10 } : undefined}>
           {playState === 'idle' && (
-            <button className="btn btn-primary" onClick={startSequencer}>
+            <button className="btn btn-primary" onClick={() => startSequencer()}>
               Begin Ceremony
             </button>
           )}
           {playState === 'playing' && (
-            <button className="btn btn-ghost" onClick={() => { stopSequencer(); setPlayState('idle'); }}>
-              Stop
-            </button>
+            <button className="btn btn-ghost" onClick={pauseSequencer}>Pause</button>
+          )}
+          {playState === 'paused' && (
+            <button className="btn btn-ghost" onClick={() => {
+              socket.emit('night_checkpoint', { roomCode, reset: true });
+              setStepIndex(0);
+              setPlayState('idle');
+            }}>Reset ceremony</button>
           )}
           {playState === 'done' && (
-            <button className="btn btn-ghost" onClick={startSequencer}>
+            <button className="btn btn-ghost" onClick={() => startSequencer()}>
               Restart
             </button>
           )}

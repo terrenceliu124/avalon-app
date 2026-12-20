@@ -22,8 +22,27 @@ function checkRooms(seats) {
   }
 }
 
-test('five players keep private roles across reload, quests and final reveal', async ({ browser }) => {
-  const seats = await lobby(browser);
+test('five players keep private roles across reload, quests and final reveal',
+  async ({ browser }) => playGame(browser));
+
+test('proposal and assassination recover from a dropped first submission',
+  async ({ browser }) => playGame(browser, true));
+
+async function playGame(browser, simulateLoss = false) {
+  const lost = new Set();
+  const seats = await lobby(browser, simulateLoss ? {
+    intercept: page => page.routeWebSocket('**/socket.io/**', ws => {
+      const server = ws.connectToServer();
+      ws.onMessage(packet => {
+        const event = String(packet).match(/^42[0-9]*\["(propose_team|assassinate)"/)?.[1];
+        if (event && !lost.has(event)) {
+          lost.add(event);
+          return;
+        }
+        server.send(packet);
+      });
+    }),
+  } : {});
   const [host] = seats;
   const all = fn => Promise.all(seats.map(fn));
   for (const role of ['Percival', 'Morgana']) {
@@ -71,12 +90,24 @@ test('five players keep private roles across reload, quests and final reveal', a
     const leader = seats.find(s => s.name === leaderName);
     const party = seats.slice(0, size);
     for (const s of party) await leader.page.locator('.player-card-name').filter({ hasText: s.name }).click();
-    await leader.page.getByText('Send Proposal', { exact: false }).click();
+    const propose = leader.page.getByText('Send Proposal', { exact: false });
+    const first = !lost.has('propose_team');
+    await propose.click();
+    if (simulateLoss && first) {
+      await expect(leader.page.getByRole('alert')).toContainText('try again');
+      await propose.click();
+    }
     await all(s => s.page.getByAltText('Approve', { exact: true }).click());
     await Promise.all(party.map(s => s.page.getByAltText('Success', { exact: true }).click()));
   }
   await assassin.page.locator('.player-card-name').filter({ hasText: merlin.name }).click();
-  await assassin.page.getByRole('button', { name: 'Assassinate ' + merlin.name }).click();
+  const strike = assassin.page.getByRole('button', { name: 'Assassinate ' + merlin.name });
+  await strike.click();
+  if (simulateLoss) {
+    await expect(assassin.page.getByRole('alert')).toContainText('try again');
+    expect([...lost]).toEqual(['propose_team', 'assassinate']);
+    await strike.click();
+  }
   await all(async s => {
     await expect(s.page.getByText('Darkness Triumphs!')).toBeVisible();
     await expect(s.page.locator('.player-list .badge')).toHaveCount(5);
@@ -88,7 +119,7 @@ test('five players keep private roles across reload, quests and final reveal', a
     expect(s.events.filter(e => e.event === 'quest_result')).toHaveLength(3);
   });
   checkRooms(seats);
-});
+}
 
 test('submitted vote and quest card stay private and locked across host reloads', async ({ browser }) => {
   const seats = await lobby(browser);

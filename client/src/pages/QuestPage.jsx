@@ -1,16 +1,18 @@
-import React, { useState } from 'react';
+import React from 'react';
+import { useSubmission } from '../components/useSubmission';
 import { useGame } from '../context/GameContext';
 import MissionHeader from '../components/MissionHeader';
 import TokenButton from '../components/TokenButton';
 import { PAGE_BACKGROUND, cardTexturedStyle } from '../assets';
 
 export default function QuestPage() {
-  const { socket, state } = useGame();
-  const { room, player, roomCode, questProgress, questResult } = state;
+  const { state } = useGame();
+  const { room, player, questProgress, questResult } = state;
+  const { send, pending: pendingCard, confirmed, warning } = useSubmission('submit_quest_card', 'card');
 
   const team = room.proposedTeam || [];
   const isOnTeam = player && team.includes(player.name);
-  const hasPlayed = room.questCards && player && room.questCards[player.name] !== undefined;
+  const hasPlayed = confirmed || room.questCards && player && room.questCards[player.name] !== undefined;
 
   const teamSize = room.proposedTeam?.length || 0;
   const cardCount = questProgress?.cardCount ?? Object.keys(room.questCards || {}).length;
@@ -25,14 +27,8 @@ export default function QuestPage() {
         });
 
   const isEvil = player?.team === 'evil';
-  const [pendingCard, setPendingCard] = useState(null);
 
-  function handleCard(card) {
-    if (!socket.connected || !navigator.onLine) return;
-    if (pendingCard !== null) return;
-    setPendingCard(card);
-    socket.emit('submit_quest_card', { roomCode, card });
-  }
+  const handleCard = send;
 
   const bgStyle = PAGE_BACKGROUND ? { backgroundImage: `url(${PAGE_BACKGROUND})` } : undefined;
 
@@ -71,6 +67,7 @@ export default function QuestPage() {
           ))}
         </ul>
 
+        {warning && <p role="alert">{warning}</p>}
         {isOnTeam ? (
           hasPlayed ? (
             <p className="waiting">Your card is played. Awaiting your companions…</p>

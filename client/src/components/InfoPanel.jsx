@@ -1,3 +1,4 @@
+import ReplaceOffline from './ReplaceOffline';
 import React, { useState, useRef, useEffect } from 'react';
 import { useConcealOnHide } from './useConcealOnHide';
 import { useGame } from '../context/GameContext';
@@ -224,7 +225,7 @@ function RoomTab({ room, roomCode, isCurrentUserHost, socket, devMode, devWinner
         <h3 style={{ fontSize: '0.85rem', marginBottom: 4 }}>Players ({room.players.length})</h3>
         <ul className="player-list">
           {room.players.map(p => (
-            <li key={p.id || p.name}>
+            <li key={p.id || p.name} style={{ flexWrap: 'wrap' }}>
               {p.avatar && <span className="emoji-avatar">{p.avatar}</span>}
               <span style={{ flex: 1 }}>{p.name}</span>
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
@@ -243,6 +244,10 @@ function RoomTab({ room, roomCode, isCurrentUserHost, socket, devMode, devWinner
                   </button>
                 )}
               </div>
+              {isCurrentUserHost && !p.isHost && !p.isBot && p.connected === false &&
+                room.phase !== 'lobby' && room.phase !== 'game_over' && (
+                  <ReplaceOffline player={p} roomCode={roomCode} socket={socket} />
+                )}
             </li>
           ))}
         </ul>
@@ -335,7 +340,17 @@ const TAB_LABELS = { role: 'Role', history: 'History', room: 'Room' };
 
 export default function InfoPanel() {
   const { state, socket, dispatch } = useGame();
-  const { room, roomCode, player, nightVision, devMode, devWinner } = state;
+  const { roomCode, player, nightVision, devMode, devWinner } = state;
+  // Start grace periods when the snapshot arrives, even if the panel is closed.
+  const room = React.useMemo(() => {
+    if (!state.room) return null;
+    const now = Date.now();
+    return {
+      ...state.room,
+      players: state.room.players.map(p => p.replaceInMs == null ? p :
+        { ...p, replaceDeadline: now + p.replaceInMs }),
+    };
+  }, [state.room]);
   const isCurrentUserHost = room?.players.find(p => p.name === player?.name)?.isHost ?? false;
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
