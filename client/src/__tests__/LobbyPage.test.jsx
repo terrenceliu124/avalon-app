@@ -90,6 +90,16 @@ describe('LobbyPage', () => {
     expect(screen.getByTestId('start-game-btn')).toBeDisabled();
   });
 
+  it('reserves the Assassin seat instead of silently dropping an Evil role', () => {
+    const room = makeRoom({
+      selectedRoles: ['Oberon','Morgana'],
+      players: Array.from({length:5}, (_,i) => ({id:'socket-'+(i+1), name:'Seat '+i, isHost:i===0})),
+    });
+    renderLobbyPage(room, room.players[0]);
+    expect(screen.getByTestId('start-game-btn')).toBeDisabled();
+    expect(screen.getByRole('alert')).toHaveTextContent('Assassin');
+  });
+
   it('enables start button with 5+ players', () => {
     const room = makeRoom({
       players: [

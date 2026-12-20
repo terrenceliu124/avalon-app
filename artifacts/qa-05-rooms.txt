@@ -1,0 +1,21 @@
+
+> avalon-client@0.1.0 test:e2e
+> playwright test nextRoom.e2e.js device.e2e.js kick.e2e.js auth.e2e.js leader.e2e.js --reporter=list --trace off --output test-results/room23
+
+[WebServer] (node:33069) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 6 tests using 1 worker
+
+(node:33097) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/auth.e2e.js:45:1 › five players: host survives reconnect and reload, unverified sessions stay out (4.6s)
+  ✓  2 e2e/auth.e2e.js:111:1 › admin requires server configuration and fresh authorization per connection (233ms)
+(node:33172) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  3 e2e/device.e2e.js:5:1 › a host verifies a new device for an offline voter without replacing the vote (6.5s)
+  ✓  4 e2e/kick.e2e.js:5:1 › only the host can remove a disconnected lobby seat and its old credentials expire (3.8s)
+  ✓  5 e2e/leader.e2e.js:5:1 › the first listed player proposes, then a rejection advances one seat (5.1s)
+  ✓  6 e2e/nextRoom.e2e.js:5:1 › five players finish, create and join another room without opening tabs (4.8s)
+
+  6 passed (26.9s)

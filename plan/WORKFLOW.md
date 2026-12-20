@@ -25,7 +25,7 @@ npm --prefix client run build
 
 每次交付写明改了什么、验证结果、如何体验、剩余风险。按需更新 plan/STATUS.md。用户验收本次改动后自动提交并推送任务分支。按需创建草稿 PR。合并 main 单独决定，只有用户明确要求上线时才部署。
 
-发布前检查是否有进行中的房间。房间保存在进程内，重启会清空对局。记录上一版本，发布后验证健康检查、建房、加入和重连。回滚代码无法恢复已丢失的对局。
+发布前检查是否有进行中的房间。Sprint 4 及更早版本的房间保存在进程内，重启会清空对局。记录上一版本，发布后验证健康检查、建房、加入和重连。回滚代码无法恢复已丢失的对局。
 
 ## 协作方式
 
@@ -79,3 +79,22 @@ npm --prefix client run test:e2e -- --repeat-each=3
 在项目根目录运行 `npm --prefix client run test:e2e -- absence.e2e.js interruptions.e2e.js host-audio.e2e.js multiplayer.e2e.js --trace off`。对比基线为 01ca0cb。只有重新采集时才设置 ABSENCE_EVIDENCE 和 INTERRUPTION_STAGE，值为 before 或 after。基线使用单独目录运行同一测试，指定 EVIDENCE_DIR 和 INTERRUPTION_DIR 到对应证据目录。测试数据全部为虚构玩家。
 
 房主替换入口默认等待 60 秒；自动化测试用 BOT_GRACE_MS 缩短到 1 秒。全员离线测试仅在独立服务端触发模拟时钟清理。夜间暂停测试验证实际媒体元素状态、交接与进度。真机验收还需检查真实来电、锁屏、蓝牙设备和切换应用。
+
+## 第五轮复验
+
+本地启动默认用 server/.avalon-data，目录含个人凭证和未公开牌面，不上传，不放在静态目录。AVALON_DATA_DIR 可指定私有目录，空字符串仅用于隔离的无持久化测试。快照由单进程独占，提交完成后才回复玩家。落盘失败或无法识别快照会终止进程，先保留原件排查。恢复时所有真人视为离线，按原凭证验证后归座。空房时间依据最后一次变更或每分钟心跳估算，可能提前约一分钟。
+
+从项目根目录运行以下命令。WebKit 使用项目依赖缓存，手机模拟不等同于真机验收。
+
+```sh
+npm --prefix client run test:e2e -- --config playwright.restart.config.js
+export PLAYWRIGHT_BROWSERS_PATH="$PWD/client/node_modules/.cache/browsers"
+client/node_modules/.bin/playwright install webkit
+npm --prefix client run test:e2e -- --config playwright.webkit.config.js
+RESTART_WEBKIT=1 npm --prefix client run test:e2e -- --config playwright.restart.config.js
+node artifacts/sprint5-report.cjs
+```
+
+在独立基线使用同一测试，TABLE_STAGE 和 RESTART_EVIDENCE 分别控制聚会与重启证据采集，值为 before 或 after。仅使用虚构玩家。
+
+Fly 配置预留 sjc 单机挂载 avalon_data 到 /data，快照路径 /data/avalon/rooms.json。首次启用前核实机器和卷的区域及挂载，不允许两个进程共用同一快照。未授权发布时不创建线上资源。未来发布验证应在隔离环境先测重启，线上仅做无破坏性检查。

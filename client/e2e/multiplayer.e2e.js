@@ -100,6 +100,20 @@ async function playGame(browser, simulateLoss = false) {
     await all(s => s.page.getByAltText('Approve', { exact: true }).click());
     await Promise.all(party.map(s => s.page.getByAltText('Success', { exact: true }).click()));
   }
+  await expect(assassin.page.locator('.player-card-name')).toHaveCount(3);
+  await expect(assassin.page.locator('.player-card-name').filter({hasText:morgana.name})).toHaveCount(0);
+  const code = host.events.find(e => e.room).room.code;
+  expect(await merlin.page.evaluate(async roomCode => {
+    const {default:socket} = await import('/src/socket.js');
+    return socket.timeout(3000).emitWithAck('assassin_targets',{roomCode});
+  },code)).toEqual([]);
+  if (!simulateLoss) {
+    expect(await assassin.page.evaluate(async ({roomCode,targetName}) => {
+      const {default:socket} = await import('/src/socket.js');
+      socket.emit('assassinate',{roomCode,targetName});
+      return (await socket.timeout(3000).emitWithAck('sync_room',{roomCode})).room.phase;
+    },{roomCode:code,targetName:morgana.name})).toBe('assassination');
+  }
   await assassin.page.locator('.player-card-name').filter({ hasText: merlin.name }).click();
   const strike = assassin.page.getByRole('button', { name: 'Assassinate ' + merlin.name });
   await strike.click();
@@ -148,7 +162,7 @@ test('submitted vote and quest card stay private and locked across host reloads'
   await partner.page.getByAltText('Success', { exact: true }).click();
   for (const s of seats) {
     await expect(s.page.getByText('Quest Proposal')).toBeVisible();
-    expect(s.events.find(e => e.event === 'vote_result').votes).toEqual({});
+    expect(s.events.find(e => e.event === 'vote_result').votes).toEqual({ Ada:false, Ben:true, Cam:true, Dan:true, Eve:true });
     expect(s.events.find(e => e.event === 'quest_result').fails).toBe(0);
   }
   checkRooms(seats);

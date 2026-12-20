@@ -1,0 +1,22 @@
+
+> avalon-client@0.1.0 test:e2e
+> playwright test table.e2e.js rules.e2e.js host-audio.e2e.js --trace off --output test-results/last --reporter=list
+
+[WebServer] (node:28244) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 7 tests using 1 worker
+
+(node:28246) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/host-audio.e2e.js:6:1 › night host handoff stops the old speaker and resumes instruction two (19.4s)
+(node:28398) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  2 e2e/rules.e2e.js:42:1 › six players tie five times, rotating the leader and ending in an Evil win (76ms)
+  ✓  3 e2e/rules.e2e.js:57:28 › seven players, quest four with 1 Fail card(s) (92ms)
+  ✓  4 e2e/rules.e2e.js:57:28 › seven players, quest four with 2 Fail card(s) (36ms)
+  ✓  5 e2e/table.e2e.js:23:1 › a phone returning to a secret quest conceals both alignments until tapped (5.5s)
+  ✓  6 e2e/table.e2e.js:49:1 › the leader must nominate distinct people (2.3s)
+  ✓  7 e2e/table.e2e.js:63:1 › Oberon stays hidden from Evil but raises a thumb for Merlin (1.8s)
+
+  7 passed (31.3s)

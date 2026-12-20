@@ -117,7 +117,7 @@ test('admin requires server configuration and fresh authorization per connection
     server.once('listening', () => process.send(server.address().port));
   `;
   for (const enabled of [false, true]) {
-    const env = {...process.env, PORT:'0', QA_LEGACY_FIXTURE:passkey};
+    const env = {...process.env, PORT:'0', AVALON_DATA_DIR:'', QA_LEGACY_FIXTURE:passkey};
     delete env.DEV_PASSKEY;
     if (enabled) env.DEV_PASSKEY = passkey;
     const server = spawn(process.execPath, ['-e', fixture], { env, stdio:['ignore', 'ignore', 'ignore', 'ipc'] });

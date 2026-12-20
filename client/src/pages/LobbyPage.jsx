@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useGame } from '../context/GameContext';
 import { PAGE_BACKGROUND, cardScrollStyle, cardTexturedStyle } from '../assets';
+import OfflineSeat from '../components/OfflineSeat';
 import PlayerAvatar from '../components/PlayerAvatar';
-import RoleCompositionSummary from '../components/RoleCompositionSummary';
+import RoleCompositionSummary, { computeRoleComposition } from '../components/RoleCompositionSummary';
 import {
   DndContext, closestCenter, PointerSensor, TouchSensor,
   useSensor, useSensors
@@ -14,11 +15,13 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 
 function SortablePlayerRow({ p, isHost }) {
+  const { socket, state } = useGame();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: p.id || p.name });
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
+    flexWrap: 'wrap',
     ...(isDragging && {
       boxShadow: '0 4px 16px rgba(0,0,0,0.5)',
       zIndex: 999,
@@ -54,6 +57,8 @@ function SortablePlayerRow({ p, isHost }) {
         {p.isHost && <span className="badge" style={{ background: '#2a2a1a', color: '#e2b96f' }}>Host</span>}
         {p.isBot  && <span className="badge badge-bot">Bot</span>}
       </div>
+      {isHost && !p.isHost && !p.isBot && p.connected === false &&
+        <OfflineSeat player={p} socket={socket} roomCode={state.roomCode} lobby />}
     </li>
   );
 }
@@ -187,6 +192,8 @@ export default function LobbyPage() {
   const bgStyle = PAGE_BACKGROUND ? { backgroundImage: `url(${PAGE_BACKGROUND})` } : undefined;
 
   const playerCount = room.players.length;
+  const composition = computeRoleComposition(playerCount, room.selectedRoles);
+  const tooManyEvil = composition && room.selectedRoles.filter(r => ['Oberon','Mordred','Morgana'].includes(r)).length >= composition.evilPool.length;
   const needMore = Math.max(0, 5 - playerCount);
 
   return (
@@ -280,6 +287,11 @@ export default function LobbyPage() {
 
           <div style={{ borderTop: '1px solid #333', paddingTop: 14, marginBottom: 16 }}>
             <h3 style={{ margin: '0 0 10px' }}>Game Options</h3>
+            <label className="role-toggle">
+              <input type="checkbox" checked={!!room.practice} disabled={room.players.some(p => p.isBot)}
+                onChange={e => socket.emit('update_settings', { roomCode, settings: { practice: e.target.checked } })} />
+              Practice mode · allow bot substitutions
+            </label>
             <div
               className={`role-toggle${room.showVotingHistory !== false ? ' selected' : ''}`}
               onClick={() => socket.emit('update_settings', { roomCode, settings: { showVotingHistory: !room.showVotingHistory } })}
@@ -345,10 +357,11 @@ export default function LobbyPage() {
             </div>
           )}
 
+          {tooManyEvil && <p role="alert">Remove an Evil role or add more players. The Assassin needs one seat.</p>}
           <button
             className="btn btn-primary"
             onClick={handleStart}
-            disabled={playerCount < 5}
+            disabled={playerCount < 5 || !!tooManyEvil}
             data-testid="start-game-btn"
             style={{ marginTop: 16 }}
           >
@@ -385,6 +398,7 @@ export default function LobbyPage() {
             })}
           </div>
           <p style={{ fontSize: '0.9rem', color: '#888', margin: '4px 0 0' }}>
+            {room.practice ? 'Practice · bot substitutions allowed' : 'Standard · human players only'}<br />
             Vote history: {room.showVotingHistory !== false ? 'revealed' : 'concealed'}
           </p>
         </div>

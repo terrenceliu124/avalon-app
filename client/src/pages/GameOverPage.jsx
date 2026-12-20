@@ -1,13 +1,46 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { clearSeat } from '../seatStorage';
 import { useGame } from '../context/GameContext';
-import MissionTrack from '../components/MissionTrack';
-import { PAGE_BACKGROUND, cardScrollStyle, cardTexturedStyle } from '../assets';
+import { PAGE_BACKGROUND, cardTexturedStyle } from '../assets';
 import PlayerAvatar from '../components/PlayerAvatar';
 
 export default function GameOverPage() {
-  const { dispatch, state } = useGame();
+  const { dispatch, state, socket } = useGame();
   const { room, devMode, devWinner } = state;
+
+  const [pending, setPending] = useState(null);
+  const active = useRef(true);
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
+  const online = room.players.filter(p => !p.isBot && p.connected !== false);
+  const organizer = online.find(p => p.id === room.host) || online[0];
+  const canCreate = organizer?.name === state.player?.name;
+
+  function changeRoom(event) {
+    if (pending) return;
+    if (!socket.connected) {
+      dispatch({ type: 'SET_ERROR', message: 'Reconnect to change rooms.' });
+      return;
+    }
+    dispatch({ type: 'CLEAR_ERROR' });
+    setPending(event);
+    socket.timeout(6000).emit(event, { roomCode: room.code }, (timeout, reply) => {
+      if (!active.current) return;
+      setPending(null);
+      if (timeout || reply?.error || !reply) {
+        dispatch({ type: 'SET_ERROR', message: reply?.error || 'No response. Please try again.' });
+        return;
+      }
+      // A rematch arrives as a private seat event on each existing connection.
+      if (event === 'leave_finished_room') {
+        window.history.replaceState({}, '', window.location.pathname);
+        clearSeat(true);
+        dispatch({ type: 'RESET', joinName: state.player.name });
+      }
+    });
+  }
 
   const isGoodWin = devMode && devWinner !== null ? devWinner === 'good' : room.winner === 'good';
 
@@ -50,15 +83,19 @@ export default function GameOverPage() {
       </div>
 
       <div className="card" style={cardTexturedStyle}>
-        <button
-          className="btn btn-ghost"
-          onClick={() => {
-            window.history.replaceState({}, '', window.location.pathname);
-            clearSeat(true);
-            dispatch({ type: 'RESET' });
-          }}
-        >
-          New Game
+        {state.error && <p role="alert">{state.error}</p>}
+        {canCreate ? (
+          <>
+            <p>Bring all {online.length} online {online.length === 1 ? 'player' : 'players'} into the new room in the same order.</p>
+            <button className="btn btn-primary" disabled={!!pending} onClick={() => changeRoom('rematch')}>
+              {pending === 'rematch' ? 'Creating…' : 'Create new room'}
+            </button>
+          </>
+        ) : (
+          <p>You’ll join automatically when {organizer?.name || 'the host'} creates the next room.</p>
+        )}
+        <button className="btn btn-ghost" disabled={!!pending} onClick={() => changeRoom('leave_finished_room')}>
+          Join another room
         </button>
       </div>
     </div>

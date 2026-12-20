@@ -43,7 +43,7 @@ export default function App() {
   return (
     <>
       {page}
-      {!state.reconnecting && <InfoPanel />}
+      {!state.reconnecting && <InfoPanel key={room?.code} />}
     </>
   );
 }

@@ -51,3 +51,21 @@ test.each(['lobby','voting','game_over'])('cleanup uses phase-specific retention
     expect(getRoom(code)).toBeNull();
   } finally { deleteRoom(code); }
 });
+
+test('a finished table stays available while people discuss the result', () => {
+  const { code } = createRoom('Ada','a');
+  const room = getRoom(code);
+  try {
+    room.phase = 'game_over';
+    room.gameOverAt = Date.now() - 20 * 60000;
+    cleanupExpiredRooms(300000);
+    expect(getRoom(code)).toBe(room);
+    room.players[0].connected = false;
+    room.emptyAt = Date.now();
+    cleanupExpiredRooms(300000);
+    expect(getRoom(code)).toBe(room);
+    room.emptyAt -= 6 * 60000;
+    cleanupExpiredRooms(300000);
+    expect(getRoom(code)).toBeNull();
+  } finally { deleteRoom(code); }
+});

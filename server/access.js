@@ -53,3 +53,8 @@ function validPasskey(passkey) {
 }
 
 module.exports = { issueToken, credentials, confirmReceipt, validToken, validPasskey };
+
+// Only the private on-disk store may export seat credentials.
+module.exports.revokeSeat = (room, name) => sessions.get(room)?.delete(name);
+module.exports.exportSeats = room => Array.from(sessions.get(room) || []);
+module.exports.importSeats = (room, entries) => sessions.set(room, new Map(entries));

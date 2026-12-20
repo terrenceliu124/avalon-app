@@ -10,11 +10,8 @@ function buildCeremonySteps(selectedRoles) {
   const hasMordred = selectedRoles.includes('Mordred');
 
   const openKey = hasOberon ? 'excl-oberon' : 'std';
-  const thumbsKey =
-    hasMordred && hasOberon ? 'excl-mordred-oberon' :
-    hasMordred              ? 'excl-mordred' :
-    hasOberon               ? 'excl-oberon' :
-                              'std';
+  // Oberon skips the Evil meeting but identifies to Merlin.
+  const thumbsKey = hasMordred ? 'excl-mordred' : 'std';
   const percivalKey = hasMorgana ? 'with-morgana' : 'no-morgana';
 
   const steps = [
@@ -33,13 +30,8 @@ function buildCeremonySteps(selectedRoles) {
       audioSrc: '/assets/audio/night/02b-minions-close.mp3',
     },
     {
-      text: hasMordred && hasOberon
-        ? 'Ask Minions of Mordred (excluding Mordred and Oberon) to raise their thumbs so Merlin can see them.'
-        : hasMordred
-        ? 'Ask Minions of Mordred (excluding Mordred) to raise their thumbs so Merlin can see them.'
-        : hasOberon
-        ? 'Ask Minions of Mordred (excluding Oberon) to raise their thumbs so Merlin can see them.'
-        : 'Ask Minions of Mordred to raise their thumbs so Merlin can see them.',
+      text: 'Ask all Evil players' + (hasMordred ? ' except Mordred' : '') +
+        (hasOberon ? ', including Oberon,' : '') + ' to raise their thumbs so Merlin can see them.',
       audioSrc: `/assets/audio/night/03-minions-thumbs-${thumbsKey}.mp3`,
     },
     {

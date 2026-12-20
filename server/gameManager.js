@@ -53,6 +53,7 @@ function joinRoom(roomCode, playerName, socketId) {
 
   const player = makePlayer(socketId, playerName, false);
   room.players.push(player);
+  delete room.emptyAt;
   return { room, player };
 }
 
@@ -104,7 +105,8 @@ function cleanupExpiredRooms(ttlMs, gameTtlMs = 4 * 60 * 60 * 1000) {
   const now = Date.now();
   let count = 0;
   for (const [code, room] of rooms) {
-    const inactiveSince = room.gameOverAt ?? room.emptyAt;
+    // Players may discuss the result for a while before starting the next room.
+    const inactiveSince = room.emptyAt;
     const ttl = room.phase === 'lobby' || room.phase === 'game_over' || room.gameOverAt != null
       ? ttlMs : gameTtlMs;
     if (inactiveSince != null && now - inactiveSince >= ttl) {

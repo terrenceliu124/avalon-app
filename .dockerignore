@@ -10,3 +10,6 @@ plan/
 artifacts/
 client/test-results/
 client/playwright-report/
+
+# Private game state and seat credentials
+server/.avalon-data/

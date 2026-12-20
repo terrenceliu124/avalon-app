@@ -18,3 +18,11 @@ primary_region = "sjc"
   memory = "256mb"
   cpu_kind = "shared"
   cpus = 1
+
+# Single writer. Provision a private volume in the machine's region before release.
+[env]
+  AVALON_DATA_DIR = "/data/avalon"
+
+[[mounts]]
+  source = "avalon_data"
+  destination = "/data"

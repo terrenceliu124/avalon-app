@@ -38,7 +38,7 @@ const fixture = `
 const test = base.extend({
   game: async ({ browser }, use) => {
     const child = spawn(process.execPath, ['-e', fixture], {
-      env: { ...process.env, PORT:'0', BOT_GRACE_MS:'1000', DEV_PASSKEY:'' },
+      env: { ...process.env, PORT:'0', AVALON_DATA_DIR:'', BOT_GRACE_MS:'1000', DEV_PASSKEY:'' },
       stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
     });
     const message = async () => (await once(child, 'message', {signal:AbortSignal.timeout(10000)}))[0];
@@ -72,6 +72,9 @@ const report = (issue, data) => {
 test('confirmed offline replacements preserve a reject and unblock the quest', async ({ game }) => {
   const [ada, ben, cam, dan, eve] = game.seats;
   const page = ada.page;
+  const practice = page.getByRole('checkbox', { name:/Practice mode/ });
+  await practice.click();
+  await expect(practice).toBeChecked();
   await page.getByTestId('start-game-btn').click();
   await page.getByText('Begin the Night').click();
   await page.getByText('Begin the Day').click();

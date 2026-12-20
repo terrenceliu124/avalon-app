@@ -25,7 +25,7 @@ cd client && npx vitest HomePage     # Run a single test file by name pattern
 
 ### Overview
 A real-time, multi-player Avalon board game assistant. Two processes:
-- **Server** (`server/`) — stateful, in-memory room registry; all game logic lives here
+- **Server** (`server/`) — stateful room registry with single-writer snapshots in roomStore.js; all game logic lives here
 - **Client** (`client/`) — React SPA; purely a display/input layer, no game logic
 
 Communication is exclusively via **Socket.io events** (no REST except `/health`).

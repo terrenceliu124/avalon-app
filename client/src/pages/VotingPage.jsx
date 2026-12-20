@@ -102,7 +102,7 @@ export default function VotingPage() {
             <div className="overlay-title" style={{ color: voteResult.approved ? '#4a8ecf' : '#d04848' }}>
               {voteResult.approved ? 'The Party Sets Forth!' : 'The Party Is Turned Back!'}
             </div>
-            {room.showVotingHistory !== false && (
+            {voteResult.votes && (
               <ul className="sees-list" style={{ textAlign: 'left', margin: '12px 0' }}>
                 {Object.entries(voteResult.votes).map(([name, v]) => (
                   <li key={name}>

@@ -1,3 +1,4 @@
+import OfflineSeat from './OfflineSeat';
 import ReplaceOffline from './ReplaceOffline';
 import React, { useState, useRef, useEffect } from 'react';
 import { useConcealOnHide } from './useConcealOnHide';
@@ -244,8 +245,10 @@ function RoomTab({ room, roomCode, isCurrentUserHost, socket, devMode, devWinner
                   </button>
                 )}
               </div>
+              {isCurrentUserHost && !p.isHost && !p.isBot && p.connected === false && room.phase !== 'game_over' &&
+                <OfflineSeat player={p} socket={socket} roomCode={roomCode} lobby={room.phase === 'lobby'} />}
               {isCurrentUserHost && !p.isHost && !p.isBot && p.connected === false &&
-                room.phase !== 'lobby' && room.phase !== 'game_over' && (
+                room.practice && room.phase !== 'lobby' && room.phase !== 'game_over' && (
                   <ReplaceOffline player={p} roomCode={roomCode} socket={socket} />
                 )}
             </li>

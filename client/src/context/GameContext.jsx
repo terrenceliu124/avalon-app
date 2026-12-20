@@ -56,7 +56,7 @@ function reducer(state, action) {
     case 'SET_ALL_ROOMS':
       return { ...state, allRooms: action.rooms };
     case 'RESET':
-      return { ...initialState, devMode: state.devMode, reconnecting: false };
+      return { ...initialState, devMode: state.devMode, reconnecting: false, joinName:action.joinName, joinCode:action.joinCode };
     default:
       return state;
   }
@@ -165,8 +165,9 @@ export function GameProvider({ children }) {
     });
     socket.on('rejoin_failed', ({ active } = {}) => {
       stopRetry();
+      const previous = currentSeat();
       clearSeat(!active);
-      dispatch({ type: 'RESET' });
+      dispatch({ type: 'RESET', joinName:previous?.playerName, joinCode:previous?.roomCode });
       dispatch({ type: 'SET_ERROR', message: active
         ? 'This seat is active in another tab. Close it and retry in a moment.'
         : 'Room session expired. Please join again.' });

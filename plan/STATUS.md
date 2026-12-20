@@ -1,14 +1,27 @@
 # 项目状态
 
-前三轮已推送至 codex/fix-room-privacy（01ca0cb）。第四轮基于该提交在 codex/fix-sprint-4 本地开发，未部署。已实现从建房、角色分配、夜晚、组队、投票、任务到刺杀和终局的流程。已用五个独立 Chrome 会话验证多人流程，仍待真机验收。
+## 生产
 
-## 最近一次本地验证
+Sprint 4 已在 codex/fix-sprint-4 提交并推送 86b6bfe。Fly 应用 avalon-app 单机 sjc 版本 19，镜像 deployment-01MA8FSEZ208YFKEA10HFYFWC1，上一版 deployment-01KK324NN4EDM6JEHD0TS3D5WJ。首页、健康检查、Socket.IO 握手、临时建房、加入和凭证重连均成功。未设置 DEV_PASSKEY，管理员功能关闭。main 未合并。生产仍使用内存房间。
 
-- 后端 Jest 通过 55/55，覆盖游戏逻辑、房间、身份与房主恢复。
-- 前端 Vitest 通过 28/28。信息面板过时断言已更新，详见[验收报告](../artifacts/index.html)。
-- Playwright [22/22 通过](../artifacts/qa-04-tests.txt)，新增离席接管、四类请求丢失、回执丢失、语音恢复与空房恢复，含五人对局、双人同时掉线、管理员重新认证及小屏触控测试，覆盖发牌、特殊视野、重连、投票、出牌、刺杀及揭晓。
-- 前端生产构建、首页响应和 Socket.IO 握手通过。未验证线上部署。
+## 本地验收
+
+codex/feature-sprint-5 基于 86b6bfe，待验收，未发布。见[第五轮报告](../artifacts/qa-05.html)和[工单](BUGS.md)。[前三轮](../artifacts/index.html)与[第四轮](../artifacts/qa-04.html)证据保留。
+
+- Jest 60/60、Vitest 29/29、生产构建、Fly 配置严格校验通过。
+- [主回归](../artifacts/qa-05-full.txt) 27/27，随后新增奥伯龙场景并复跑[相关用例](../artifacts/qa-05-table.txt) 7/7。两批有重叠。六人及七人用独立 Socket.IO 客户端验证规则。
+- [WebKit 模拟手机](../artifacts/qa-05-webkit.txt) 6/6。五人三次 SIGKILL 和关标签恢复分别在 [Chrome](../artifacts/qa-05-restart.txt) 和 [WebKit](../artifacts/qa-05-restart-webkit.txt) 通过。强制中断时 Vite 代理可能记录 ECONNRESET，测试以重连后的身份和阶段为准。
+
+补充验证 [AV-020](issues/AV-020.md)。新局由房间名单首位发起第一次提案，后续按名单轮换。五人固定名单和角色池连续开 120 个新房间，出现 76 种完整分配，连续两局完全相同出现 1 次，见[发牌统计](../artifacts/AV-020/deals.json)。正常新局每次重新洗牌，重连和进程恢复沿用原身份。
+
+## 同标签换房与离线找回
+
+AV-021 至 AV-023 在本地等待验收。终局玩家可直接新建或加入另一房间。大厅房主可移除离线座位，已发牌的正式对局使用当面验证码恢复。换设备需要一名在线房主，原房主掉线时可等房主交接。验证码两分钟有效，在服务重启、申请设备断线后重新申请。见 [Chrome 测试](../artifacts/qa-05-rooms.txt)与 [WebKit 测试](../artifacts/qa-05-rooms-webkit.txt)。本轮 Jest 69/69，Vitest 29/29。
+
+## 整桌再开一局
+
+[AV-024](issues/AV-024.md) 取代 AV-021 的单人创建行为。终局房主点击 Create new room，在线真人沿用连接进入新大厅。玩家选择 Join another room 可提前离桌。五人测试 [Chrome](../artifacts/qa-05-rematch.txt) 和 [WebKit](../artifacts/qa-05-rematch-webkit.txt) 各 3/3，Jest 70/70、Vitest 29/29、前端生产构建通过。
 
 ## 下一步
 
-AV-011、AV-012、AV-013、AV-015 待验收，见[第四轮离线报告](../artifacts/qa-04.html)。[第三轮离线报告](../artifacts/qa-03.html) 覆盖误关标签、漏收发牌、连续弱网和房主接管。下一步优先用真机验证聚会中切换应用、锁屏和夜间语音中断。[第二轮离线报告](../artifacts/qa-02.html) 包含修复前后证据。发布时使用新的 DEV_PASSKEY，旧版本标签页没有新凭证，需等现有对局结束后再发布。按[开发流程](WORKFLOW.md)执行，具体顺序见[待办](BACKLOG.md)。原有[功能清单](FEATURE_LIST.md)仍需逐项核对。
+真机验收 iOS 和 Android 的来电、应用切换、锁屏、音频路由及网络切换。未实测四小时等待、磁盘损坏或多机接管。后续发布前先确认生产无进行中对局，再准备同区域独占持久卷。线上旧版本的内存房间无法在首次迁移时自动导入。

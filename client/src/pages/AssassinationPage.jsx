@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useSubmission } from '../components/useSubmission';
 import { useGame } from '../context/GameContext';
 import MissionTrack from '../components/MissionTrack';
@@ -6,15 +6,29 @@ import PlayerCard from '../components/PlayerCard';
 import { PAGE_BACKGROUND, cardScrollStyle, cardTexturedStyle } from '../assets';
 
 export default function AssassinationPage() {
-  const { state } = useGame();
+  const { state, socket } = useGame();
   const { room, player } = state;
   const { send, pending: submitted, warning } = useSubmission('assassinate', 'targetName');
 
   const isAssassin = player?.role === 'Assassin';
   const [target, setTarget] = useState('');
 
-  // Assassin picks from non-evil players (excluding themselves)
-  const candidates = room.players.filter(p => p.name !== player?.name);
+  // Only the Assassin may request the eligible names after three successes.
+  const [eligible, setEligible] = useState([]);
+  useEffect(() => {
+    if (!isAssassin) return;
+    let active = true;
+    function load() {
+      socket.timeout(4000).emit('assassin_targets', { roomCode: room.code }, (error, names) => {
+        if (!active) return;
+        if (error) socket.io.engine?.close();
+        else setEligible(names);
+      });
+    }
+    load();
+    return () => { active = false; };
+  }, [isAssassin, room.code, socket]);
+  const candidates = room.players.filter(p => eligible.includes(p.name));
 
   function handleAssassinate() {
     send(target);

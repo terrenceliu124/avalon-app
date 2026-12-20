@@ -9,6 +9,7 @@ function publicRoom(room) {
     rejectionCount, currentMission, leaderIndex, proposedTeam,
   } = room;
   const snapshot = {
+    practice: !!room.practice,
     code, phase, host, selectedRoles, showVotingHistory, missionResults,
     rejectionCount, currentMission, leaderIndex, proposedTeam,
     players: room.players.map(({ id, name, isHost, isBot, connected, avatar, replaceAt }) =>

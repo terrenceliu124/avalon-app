@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { useConcealOnHide } from '../components/useConcealOnHide';
 import { useSubmission } from '../components/useSubmission';
 import { useGame } from '../context/GameContext';
 import MissionHeader from '../components/MissionHeader';
@@ -28,6 +29,8 @@ export default function QuestPage() {
 
   const isEvil = player?.team === 'evil';
 
+  const [covered, setCovered] = useState(() => document.hidden);
+  useConcealOnHide(() => setCovered(true));
   const handleCard = send;
 
   const bgStyle = PAGE_BACKGROUND ? { backgroundImage: `url(${PAGE_BACKGROUND})` } : undefined;
@@ -71,6 +74,8 @@ export default function QuestPage() {
         {isOnTeam ? (
           hasPlayed ? (
             <p className="waiting">Your card is played. Awaiting your companions…</p>
+          ) : covered ? (
+            <button className="btn btn-primary" onClick={() => setCovered(false)}>Reveal cards</button>
           ) : (
             <>
               <div className="btn-row" style={{ justifyContent: 'center', gap: 24 }}>

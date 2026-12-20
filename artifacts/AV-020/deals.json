@@ -1,0 +1,42 @@
+{
+  "games": 120,
+  "uniqueDeals": 76,
+  "consecutiveIdenticalDeals": 1,
+  "counts": {
+    "Ada": {
+      "Merlin": 22,
+      "Percival": 22,
+      "LoyalServant": 23,
+      "Assassin": 25,
+      "Morgana": 28
+    },
+    "Ben": {
+      "Merlin": 22,
+      "Percival": 18,
+      "LoyalServant": 30,
+      "Assassin": 21,
+      "Morgana": 29
+    },
+    "Cam": {
+      "Merlin": 28,
+      "Percival": 25,
+      "LoyalServant": 23,
+      "Assassin": 20,
+      "Morgana": 24
+    },
+    "Dan": {
+      "Merlin": 26,
+      "Percival": 28,
+      "LoyalServant": 19,
+      "Assassin": 27,
+      "Morgana": 20
+    },
+    "Eve": {
+      "Merlin": 22,
+      "Percival": 27,
+      "LoyalServant": 25,
+      "Assassin": 27,
+      "Morgana": 19
+    }
+  }
+}

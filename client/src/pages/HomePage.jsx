@@ -6,11 +6,37 @@ import { PAGE_BACKGROUND, cardTexturedStyle } from '../assets';
 export default function HomePage() {
   const { socket, state, dispatch, resume } = useGame();
   const params = new URLSearchParams(window.location.search);
-  const [urlRoomCode] = useState(() => params.get('room') || '');
-  const [playerName, setPlayerName] = useState('');
+  const [urlRoomCode] = useState(() => state.joinCode || params.get('room') || '');
+  const [playerName, setPlayerName] = useState(state.joinName || '');
   const [roomCode, setRoomCode] = useState(urlRoomCode.toUpperCase());
-  const [mode, setMode] = useState(urlRoomCode ? 'join' : 'create'); // 'create' | 'join'
+  const [mode, setMode] = useState(urlRoomCode || state.joinName ? 'join' : 'create'); // 'create' | 'join'
   const [pending, setPending] = useState(false);
+  const [challenge,setChallenge] = useState(null);
+  const challengeTimer = React.useRef(null);
+  useEffect(() => {
+    if (!socket.on) return;
+
+    function reset() {
+      clearTimeout(challengeTimer.current);
+      setChallenge(null);
+      setPending(false);
+    }
+    function showChallenge(data) {
+      reset();
+      setChallenge(data);
+      challengeTimer.current = setTimeout(() => {
+        reset();
+        dispatch({type:'SET_ERROR',message:'Code expired. Join again for a new code.'});
+      },120000);
+    }
+    socket.on('seat_challenge',showChallenge);
+    socket.on('disconnect',reset);
+    return () => {
+      clearTimeout(challengeTimer.current);
+      socket.off('seat_challenge',showChallenge);
+      socket.off('disconnect',reset);
+    };
+  },[socket,dispatch]);
   const [seats, setSeats] = useState(() => availableSeats(urlRoomCode));
   useEffect(() => {
     const refresh = () => setSeats(availableSeats(urlRoomCode));
@@ -73,6 +99,18 @@ export default function HomePage() {
 
         {state.error && <div className="error-msg" role="alert">{state.error}</div>}
 
+        {challenge && <section style={{textAlign:'center'}}>
+          <h2>Restore your seat</h2>
+          <p>{challenge.playerName} · {challenge.roomCode}</p>
+          <p data-testid="recovery-code" style={{fontSize:'2rem',letterSpacing:6,color:'#e2b96f'}}>{challenge.code}</p>
+          <p>Show this code to the host within two minutes. Ask them to open Game info → Room → Verify player.</p>
+          <button className="btn btn-ghost" onClick={()=>{
+            clearTimeout(challengeTimer.current);
+            socket.emit('cancel_recovery');
+            setChallenge(null);
+          }}>Cancel</button>
+        </section>}
+        {!challenge && <>
         {seats.map(seat => (
           <div key={seat.roomCode + ':' + seat.playerName} style={{ marginBottom: 16 }}>
             <p>{seat.playerName} · {seat.roomCode}</p>
@@ -130,6 +168,7 @@ export default function HomePage() {
             {mode === 'create' ? 'Create Room' : 'Join Room'}
           </button>
         </form>
+        </>}
       </div>
     </div>
   );

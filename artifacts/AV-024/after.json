@@ -1,0 +1,10 @@
+{
+  "online": 5,
+  "moved": 5,
+  "sameOrderAndConnections": true,
+  "sameTabs": true,
+  "oldRoomIsolated": true,
+  "cleanState": true,
+  "guestReload": true,
+  "redealt": 5
+}
