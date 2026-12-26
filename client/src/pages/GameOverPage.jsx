@@ -1,14 +1,18 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { clearSeat } from '../seatStorage';
 import { useGame } from '../context/GameContext';
 import { PAGE_BACKGROUND, cardTexturedStyle } from '../assets';
 import PlayerAvatar from '../components/PlayerAvatar';
+import { useConcealOnHide } from '../components/useConcealOnHide';
 
 export default function GameOverPage() {
   const { dispatch, state, socket } = useGame();
   const { room, devMode, devWinner } = state;
 
   const [pending, setPending] = useState(null);
+  const [revealed, setRevealed] = useState(false);
+  useConcealOnHide(useCallback(() => setRevealed(false), []));
+
   const active = useRef(true);
   useEffect(() => {
     active.current = true;
@@ -26,14 +30,14 @@ export default function GameOverPage() {
     }
     dispatch({ type: 'CLEAR_ERROR' });
     setPending(event);
-    socket.timeout(6000).emit(event, { roomCode: room.code }, (timeout, reply) => {
+    const message = event === 'settings' ? 'rematch' : event;
+    socket.timeout(6000).emit(message, { roomCode: room.code, settings: event === 'settings' }, (timeout, reply) => {
       if (!active.current) return;
       setPending(null);
       if (timeout || reply?.error || !reply) {
         dispatch({ type: 'SET_ERROR', message: reply?.error || 'No response. Please try again.' });
         return;
       }
-      // A rematch arrives as a private seat event on each existing connection.
       if (event === 'leave_finished_room') {
         window.history.replaceState({}, '', window.location.pathname);
         clearSeat(true);
@@ -60,44 +64,60 @@ export default function GameOverPage() {
         {room.gameOverReason && (
           <p style={{ marginTop: 8 }}>{room.gameOverReason}</p>
         )}
-        {room.assassinationTarget && (
-          <p style={{ marginTop: 8, color: '#888' }}>
-            The Assassin struck: <strong>{room.assassinationTarget}</strong>
-          </p>
-        )}
-      </div>
-
-      <div className="card" style={cardTexturedStyle}>
-        <h3>The Unmasking</h3>
-        <ul className="player-list">
-          {(room.revealedPlayers || room.players).map(p => (
-            <li key={p.name}>
-              <PlayerAvatar name={p.name} emoji={p.avatar} />
-              <span>{p.name}</span>
-              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                <span className={`badge badge-${p.team || 'good'}`}>{p.role || '?'}</span>
-              </div>
-            </li>
-          ))}
-        </ul>
       </div>
 
       <div className="card" style={cardTexturedStyle}>
         {state.error && <p role="alert">{state.error}</p>}
         {canCreate ? (
           <>
-            <p>Bring all {online.length} online {online.length === 1 ? 'player' : 'players'} into the new room in the same order.</p>
             <button className="btn btn-primary" disabled={!!pending} onClick={() => changeRoom('rematch')}>
-              {pending === 'rematch' ? 'Creating…' : 'Create new room'}
+              {pending === 'rematch' ? 'Starting…' : 'Play Again'}
+            </button>
+            <button className="btn btn-ghost" disabled={!!pending} onClick={() => changeRoom('settings')}>
+              Game Settings
             </button>
           </>
         ) : (
-          <p>You’ll join automatically when {organizer?.name || 'the host'} creates the next room.</p>
+          <p>Waiting for {organizer?.name || 'the host'} to start the next game.</p>
         )}
         <button className="btn btn-ghost" disabled={!!pending} onClick={() => changeRoom('leave_finished_room')}>
           Join another room
         </button>
       </div>
+
+      <div className="card" style={cardTexturedStyle}>
+        <h3>The Unmasking</h3>
+        <button
+          className="btn btn-ghost"
+          type="button"
+          aria-expanded={revealed}
+          aria-controls="final-roles"
+          onClick={() => setRevealed(value => !value)}
+        >
+          {revealed ? 'Hide roles' : 'Reveal roles'}
+        </button>
+        <div id="final-roles" hidden={!revealed}>
+          {revealed && (
+            <>
+              {room.assassinationTarget && (
+                <p style={{ marginTop: 8 }}>
+                  The Assassin struck: <strong>{room.assassinationTarget}</strong>
+                </p>
+              )}
+              <ul className="player-list">
+                {(room.revealedPlayers || room.players).map(p => (
+                  <li key={p.name}>
+                    <PlayerAvatar name={p.name} emoji={p.avatar} />
+                    <span style={{ flex: 1 }}>{p.name}</span>
+                    <span className={`badge badge-${p.team || 'good'}`}>{p.role || '?'}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      </div>
+
     </div>
   );
 }

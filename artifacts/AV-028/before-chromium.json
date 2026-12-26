@@ -1,0 +1,21 @@
+{
+  "browserName": "chromium",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "physicalSeats": [
+    "Ben",
+    "Ada",
+    "Cam",
+    "Dan",
+    "Eve"
+  ],
+  "initial": [
+    [],
+    [],
+    [],
+    [],
+    []
+  ]
+}

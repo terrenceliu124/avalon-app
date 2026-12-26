@@ -1,0 +1,14 @@
+{
+  "browserName": "chromium",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "visibleRolesBySeat": [
+    5,
+    5,
+    5,
+    5,
+    5
+  ]
+}

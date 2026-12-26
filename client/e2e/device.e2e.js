@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
-import { lobby } from './lobby.js';
+import { lobby, skipNightCeremony, proposalLeader } from './lobby.js';
 
 test('a host verifies a new device for an offline voter without replacing the vote', async ({browser})=>{
   const seats = await lobby({newPage:async ()=>(await browser.newContext()).newPage()});
@@ -9,9 +9,10 @@ test('a host verifies a new device for an offline voter without replacing the vo
   const roomCode = await page.locator('.room-code-value').innerText();
   await page.getByTestId('start-game-btn').click();
   await page.getByText('Begin the Night').click();
-  await page.getByText('Begin the Day').click();
-  for (const s of [host,voter]) await page.locator('.player-card-name').filter({hasText:s.name}).click();
-  await page.getByText(/Send Proposal/).click();
+  await skipNightCeremony(page);
+  const leader = await proposalLeader(seats);
+  for (const s of [host,voter]) await leader.locator('.player-card-name').filter({hasText:s.name}).click();
+  await leader.getByText(/Send Proposal/).click();
   await voter.page.getByAltText('Reject',{exact:true}).click();
   await expect(observer.page.getByText('1 of 5 have voted')).toBeVisible();
   const original = voter.events.find(e=>e.event==='role_assigned').player.role;

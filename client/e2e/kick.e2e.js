@@ -37,7 +37,6 @@ test('only the host can remove a disconnected lobby seat and its old credentials
   await expect(page.getByTestId('start-game-btn')).toBeDisabled();
   const next = await context.newPage();
   await next.goto('/?room='+roomCode);
-  await next.getByRole('button',{name:/Resume game/}).click();
   await expect(next.getByRole('alert')).toContainText('expired');
   await next.getByText('Join Room',{exact:true}).first().click();
   await next.getByPlaceholder('Enter your name').fill(guest.name);

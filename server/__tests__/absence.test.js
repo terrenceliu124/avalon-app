@@ -35,21 +35,28 @@ test('replacement is permanent and preserves private role and submissions', () =
   expect(snapshot.questCards.Ben).toBeNull();
 });
 
-test.each(['lobby','voting','game_over'])('cleanup uses phase-specific retention for %s', phase => {
+test.each([
+  ['new lobby', { phase: 'lobby' }, 5 * 60000],
+  ['active game', { phase: 'voting' }, 4 * 3600000],
+  ['finished game', { phase: 'game_over', gameOverAt: 1000 }, 4 * 3600000],
+  ['next lobby', { phase: 'lobby', gameNumber: 1 }, 4 * 3600000],
+])('cleanup respects the idle time limit for a %s', (_, state, ttl) => {
   const { code } = createRoom('Ada','a');
   const room = getRoom(code);
-  room.phase = phase;
+  const clock = jest.spyOn(Date, 'now');
   try {
-    room.emptyAt = Date.now() - 6 * 60 * 1000;
-    if (phase === 'game_over') room.gameOverAt = room.emptyAt;
-    cleanupExpiredRooms(300000);
-    if (phase === 'voting') {
-      expect(getRoom(code)).toBe(room);
-      room.emptyAt = Date.now() - 4 * 3600000;
-      cleanupExpiredRooms(300000);
-    }
+    Object.assign(room, state, { emptyAt: 2000 });
+    room.players[0].connected = false;
+    clock.mockReturnValue(room.emptyAt + ttl - 1);
+    cleanupExpiredRooms(5 * 60000);
+    expect(getRoom(code)).toBe(room);
+    clock.mockReturnValue(room.emptyAt + ttl);
+    cleanupExpiredRooms(5 * 60000);
     expect(getRoom(code)).toBeNull();
-  } finally { deleteRoom(code); }
+  } finally {
+    clock.mockRestore();
+    deleteRoom(code);
+  }
 });
 
 test('a finished table stays available while people discuss the result', () => {
@@ -66,6 +73,6 @@ test('a finished table stays available while people discuss the result', () => {
     expect(getRoom(code)).toBe(room);
     room.emptyAt -= 6 * 60000;
     cleanupExpiredRooms(300000);
-    expect(getRoom(code)).toBeNull();
+    expect(getRoom(code)).toBe(room);
   } finally { deleteRoom(code); }
 });

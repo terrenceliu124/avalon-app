@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { lobby } from './lobby.js';
+import { lobby, skipNightCeremony, proposalLeader, beginNightCeremony, revealQuestCards, playSuccessCard } from './lobby.js';
 
 test.use({ trace: 'off' });
 const stage = process.env.INTERRUPTION_STAGE;
@@ -23,9 +23,10 @@ async function propose(seats) {
   const host = seats[0].page;
   await host.getByTestId('start-game-btn').click();
   await host.getByText('Begin the Night').click();
-  await host.getByText('Begin the Day').click();
-  for (const {name} of seats.slice(0,2)) await host.locator('.player-card-name').filter({hasText:name}).click();
-  await host.getByText('Send Proposal', {exact:false}).click();
+  await skipNightCeremony(host);
+  const leader = await proposalLeader(seats);
+  for (const {name} of seats.slice(0,2)) await leader.locator('.player-card-name').filter({hasText:name}).click();
+  await leader.getByText('Send Proposal', {exact:false}).click();
 }
 
 for (const kind of ['vote','quest']) {
@@ -50,7 +51,10 @@ for (const kind of ['vote','quest']) {
     const [host, voter, observer] = seats;
     await propose(seats);
     const approve = s => s.page.getByAltText('Approve', {exact:true}).click();
-    if (kind === 'quest') await Promise.all(seats.map(approve));
+    if (kind === 'quest') {
+      await Promise.all(seats.map(approve));
+      await revealQuestCards(voter.page);
+    }
     const choice = voter.page.getByAltText(kind === 'vote' ? 'Reject' : 'Success', {exact:true});
     await choice.click();
     await expect.poll(() => dropped).toBe(true);
@@ -70,7 +74,7 @@ for (const kind of ['vote','quest']) {
         });
       } else {
         await expect(observer.page.getByText('1 of 2 cards played')).toBeVisible();
-        await host.page.getByAltText('Success',{exact:true}).click();
+        await playSuccessCard(host.page);
         await expect(observer.page.getByText('Quest Proposal')).toBeVisible();
         expect(observer.events.filter(e=>e.event==='quest_result')).toHaveLength(1);
       }
@@ -96,7 +100,7 @@ test('host resumes interrupted audio on step two after refresh', async ({browser
   const page = host.page;
   await page.getByTestId('start-game-btn').click();
   await page.getByText('Begin the Night').click();
-  await page.getByText('Begin Ceremony').click();
+  await beginNightCeremony(page);
   const playingSecond = () => page.waitForFunction(() => {
     const audio = window.testAudio;
     return audio && audio.src.includes('02-minions-open') && !audio.paused && audio.currentTime > 0;

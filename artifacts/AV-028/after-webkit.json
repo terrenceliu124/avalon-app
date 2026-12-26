@@ -1,0 +1,88 @@
+{
+  "browserName": "webkit",
+  "viewport": {
+    "width": 390,
+    "height": 664
+  },
+  "physicalSeats": [
+    "Ben",
+    "Ada",
+    "Eve",
+    "Cam",
+    "Dan"
+  ],
+  "initial": [
+    [
+      "Eve",
+      "Cam",
+      "Dan",
+      "Ben",
+      "Ada"
+    ],
+    [
+      "Eve",
+      "Cam",
+      "Dan",
+      "Ben",
+      "Ada"
+    ],
+    [
+      "Eve",
+      "Cam",
+      "Dan",
+      "Ben",
+      "Ada"
+    ],
+    [
+      "Eve",
+      "Cam",
+      "Dan",
+      "Ben",
+      "Ada"
+    ],
+    [
+      "Eve",
+      "Cam",
+      "Dan",
+      "Ben",
+      "Ada"
+    ]
+  ],
+  "afterRejection": [
+    [
+      "Cam",
+      "Dan",
+      "Ben",
+      "Ada",
+      "Eve"
+    ],
+    [
+      "Cam",
+      "Dan",
+      "Ben",
+      "Ada",
+      "Eve"
+    ],
+    [
+      "Cam",
+      "Dan",
+      "Ben",
+      "Ada",
+      "Eve"
+    ],
+    [
+      "Cam",
+      "Dan",
+      "Ben",
+      "Ada",
+      "Eve"
+    ],
+    [
+      "Cam",
+      "Dan",
+      "Ben",
+      "Ada",
+      "Eve"
+    ]
+  ]
+}

@@ -3,6 +3,7 @@ import { useGame } from '../context/GameContext';
 import { PAGE_BACKGROUND, cardScrollStyle, cardTexturedStyle } from '../assets';
 import OfflineSeat from '../components/OfflineSeat';
 import PlayerAvatar from '../components/PlayerAvatar';
+import RoomInviteLink from '../components/RoomInviteLink';
 import RoleCompositionSummary, { computeRoleComposition } from '../components/RoleCompositionSummary';
 import {
   DndContext, closestCenter, PointerSensor, TouchSensor,
@@ -91,7 +92,7 @@ export default function LobbyPage() {
 
   const myPlayer = room.players.find(p => p.name === player?.name);
   const isHost = myPlayer?.isHost;
-  const [shareCopied, setShareCopied] = useState(false);
+  const [codeCopied, setCodeCopied] = useState(false);
   const [forcedRoles, setForcedRoles] = useState({});
   const [localOrder, setLocalOrder] = useState(() => room.players.map(p => p.id || p.name));
   const localOrderRef = useRef(localOrder);
@@ -163,27 +164,11 @@ export default function LobbyPage() {
     socket.emit('add_bots', { roomCode, one: true });
   }
 
-  async function handleShare() {
-    const url = `${window.location.origin}?room=${roomCode}`;
-    const shareData = { title: 'Join my Avalon game', url };
-    if (navigator.share && (!navigator.canShare || navigator.canShare(shareData))) {
-      try {
-        await navigator.share(shareData);
-        return;
-      } catch (err) {
-        if (err.name === 'AbortError') return;
-      }
-    }
-    navigator.clipboard?.writeText(url)
-      .then(() => { setShareCopied(true); setTimeout(() => setShareCopied(false), 2000); })
-      .catch(() => window.prompt('Copy this link:', url));
-  }
-
   async function handleCopyCode() {
     try {
       await navigator.clipboard.writeText(roomCode);
-      setShareCopied(true);
-      setTimeout(() => setShareCopied(false), 2000);
+      setCodeCopied(true);
+      setTimeout(() => setCodeCopied(false), 2000);
     } catch {
       window.prompt('Room code:', roomCode);
     }
@@ -195,11 +180,16 @@ export default function LobbyPage() {
   const composition = computeRoleComposition(playerCount, room.selectedRoles);
   const tooManyEvil = composition && room.selectedRoles.filter(r => ['Oberon','Mordred','Morgana'].includes(r)).length >= composition.evilPool.length;
   const needMore = Math.max(0, 5 - playerCount);
+  const hasOfflineSeats = room.players.some(p => p.connected === false);
 
   return (
     <div className="page" style={bgStyle}>
       <div className="card" style={cardTexturedStyle}>
         <h2>The Gathering</h2>
+
+        {room.lastGameIncomplete && (
+          <p role="status">The previous game ended without a winner.</p>
+        )}
 
         <div
           className="room-code-display"
@@ -208,14 +198,12 @@ export default function LobbyPage() {
         >
           <span className="room-code-label">Room Code</span>
           <span className="room-code-value">{roomCode}</span>
-          <span className="room-code-hint">{shareCopied ? 'Copied!' : 'Tap to copy'}</span>
+          <span className="room-code-hint">{codeCopied ? 'Copied!' : 'Tap to copy'}</span>
         </div>
 
-        <button className="btn btn-ghost" onClick={handleShare} style={{ marginTop: 0 }}>
-          Share Room Link
-        </button>
+        <RoomInviteLink roomCode={roomCode} />
 
-        <h3 style={{ marginTop: 16 }}>Players ({playerCount}/10)</h3>
+        <h3 style={{ marginTop: 16 }}>Clockwise Seats ({playerCount}/10)</h3>
         <DndContext
           sensors={sensors}
           collisionDetection={closestCenter}
@@ -285,24 +273,6 @@ export default function LobbyPage() {
             })}
           </div>
 
-          <div style={{ borderTop: '1px solid #333', paddingTop: 14, marginBottom: 16 }}>
-            <h3 style={{ margin: '0 0 10px' }}>Game Options</h3>
-            <label className="role-toggle">
-              <input type="checkbox" checked={!!room.practice} disabled={room.players.some(p => p.isBot)}
-                onChange={e => socket.emit('update_settings', { roomCode, settings: { practice: e.target.checked } })} />
-              Practice mode · allow bot substitutions
-            </label>
-            <div
-              className={`role-toggle${room.showVotingHistory !== false ? ' selected' : ''}`}
-              onClick={() => socket.emit('update_settings', { roomCode, settings: { showVotingHistory: !room.showVotingHistory } })}
-              role="checkbox"
-              aria-checked={room.showVotingHistory !== false}
-            >
-              <span className="role-toggle-check">{room.showVotingHistory !== false ? '✓' : ''}</span>
-              <span className="role-toggle-label">Reveal vote history to all players</span>
-            </div>
-          </div>
-
           {showRoleAssign && (
             <div style={{ marginTop: 4, borderTop: '1px solid #333', paddingTop: 16 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
@@ -357,16 +327,37 @@ export default function LobbyPage() {
             </div>
           )}
 
+          {hasOfflineSeats && <p className="waiting">Waiting for offline players to return.</p>}
           {tooManyEvil && <p role="alert">Remove an Evil role or add more players. The Assassin needs one seat.</p>}
           <button
             className="btn btn-primary"
             onClick={handleStart}
-            disabled={playerCount < 5 || !!tooManyEvil}
+            disabled={playerCount < 5 || hasOfflineSeats || !!tooManyEvil}
             data-testid="start-game-btn"
             style={{ marginTop: 16 }}
           >
             Begin the Quest
           </button>
+          <details className="lobby-options">
+            <summary className="btn btn-ghost">Game Options</summary>
+            <div style={{ borderTop: '1px solid #333', paddingTop: 14, marginBottom: 16 }}>
+              <label className="role-toggle">
+                <input type="checkbox" checked={!!room.practice} disabled={room.players.some(p => p.isBot)}
+                  onChange={e => socket.emit('update_settings', { roomCode, settings: { practice: e.target.checked } })} />
+                Practice mode · allow bot substitutions
+              </label>
+              <div
+                className={`role-toggle${room.showVotingHistory !== false ? ' selected' : ''}`}
+                onClick={() => socket.emit('update_settings', { roomCode, settings: { showVotingHistory: !room.showVotingHistory } })}
+                role="checkbox"
+                aria-checked={room.showVotingHistory !== false}
+              >
+                <span className="role-toggle-check">{room.showVotingHistory !== false ? '✓' : ''}</span>
+                <span className="role-toggle-label">Reveal vote history to all players</span>
+              </div>
+            </div>
+          </details>
+
         </div>
       ) : (
         <div className="card" style={cardTexturedStyle}>

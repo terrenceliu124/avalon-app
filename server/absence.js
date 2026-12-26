@@ -11,6 +11,7 @@ function replaceOffline(room, hostId, name, now = Date.now()) {
   if (!player.replaceAt || now < player.replaceAt) return 'Please allow time to reconnect.';
   // Keep the name, role, seat index and any submissions. restoreSeat rejects bots.
   player.isBot = true;
+  player.substitute = true;
   player.id = 'replacement-' + room.players.indexOf(player);
   player.connected = true;
   delete player.replaceAt;

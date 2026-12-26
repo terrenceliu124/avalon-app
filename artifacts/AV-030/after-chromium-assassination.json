@@ -1,0 +1,29 @@
+{
+  "browserName": "chromium",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "initial": [
+    {
+      "privateActionAvailable": true,
+      "targetCount": 0
+    },
+    {
+      "privateActionAvailable": true,
+      "targetCount": 0
+    },
+    {
+      "privateActionAvailable": true,
+      "targetCount": 0
+    },
+    {
+      "privateActionAvailable": true,
+      "targetCount": 0
+    },
+    {
+      "privateActionAvailable": true,
+      "targetCount": 0
+    }
+  ]
+}

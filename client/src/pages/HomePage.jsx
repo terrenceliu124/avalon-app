@@ -103,7 +103,7 @@ export default function HomePage() {
           <h2>Restore your seat</h2>
           <p>{challenge.playerName} · {challenge.roomCode}</p>
           <p data-testid="recovery-code" style={{fontSize:'2rem',letterSpacing:6,color:'#e2b96f'}}>{challenge.code}</p>
-          <p>Show this code to the host within two minutes. Ask them to open Game info → Room → Verify player.</p>
+          <p>Show the host this code. Game Info → Room → Verify player.</p>
           <button className="btn btn-ghost" onClick={()=>{
             clearTimeout(challengeTimer.current);
             socket.emit('cancel_recovery');

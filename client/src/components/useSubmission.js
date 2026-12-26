@@ -10,6 +10,7 @@ export function useSubmission(event, field) {
   const [warning, setWarning] = useState('');
   const inFlight = useRef(false);
   const round = room.history.length;
+  const gameNumber = room.gameNumber ?? 0;
 
   useEffect(() => {
     inFlight.current = false;
@@ -17,7 +18,7 @@ export function useSubmission(event, field) {
     setConfirmed(false);
     setWarning('');
     return () => { inFlight.current = false; };
-  }, [roomCode, room.phase, round]);
+  }, [roomCode, room.phase, round, gameNumber]);
 
   function send(value) {
     if (inFlight.current || !socket.connected || !navigator.onLine) return;
@@ -27,7 +28,7 @@ export function useSubmission(event, field) {
     setPending(value);
     setWarning('');
     const current = () => inFlight.current === request && socket.connected && socket.id === id;
-    socket.timeout(3500).emit(event, { roomCode, round, [field]: value }, (error, accepted) => {
+    socket.timeout(3500).emit(event, { roomCode, round, gameNumber, [field]: value }, (error, accepted) => {
       if (!current()) return;
       if (!error && accepted) {
         setConfirmed(true);
@@ -38,7 +39,7 @@ export function useSubmission(event, field) {
         if (syncError || !snapshot?.room) return socket.io.engine?.close();
         const updated = snapshot.room;
         dispatch({ type: 'ROOM_UPDATED', room: updated });
-        if (updated.phase !== room.phase || updated.history.length !== round) return;
+        if (updated.phase !== room.phase || updated.history.length !== round || (updated.gameNumber ?? 0) !== gameNumber) return;
         const submitted = event === 'submit_vote' ? updated.votes :
           event === 'submit_quest_card' ? updated.questCards : null;
         if (submitted && Object.hasOwn(submitted, player.name)) return;

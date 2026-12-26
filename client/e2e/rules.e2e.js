@@ -39,11 +39,28 @@ async function game(baseURL, count, run) {
   }
 }
 
+test('independent five-player games draw different first leaders without moving seats', async ({baseURL}) => {
+  const leaders = new Set();
+  // A fixed leader fails deterministically. Independent fair draws would
+  // all land on one seat only once in 5^15 runs.
+  for (let trial = 0; trial < 16; trial++) {
+    await game(baseURL, 5, async ({names, sync}) => {
+      const room = await sync();
+      expect(room.phase).toBe('team_proposal');
+      expect(room.players.map(player => player.name)).toEqual(names);
+      expect(room.players[room.leaderIndex].isBot).toBe(false);
+      leaders.add(room.leaderIndex);
+    });
+  }
+  expect(leaders.size).toBeGreaterThan(1);
+});
+
 test('six players tie five times, rotating the leader and ending in an Evil win', async ({baseURL}) => {
   await game(baseURL,6,async ({host,roomCode,names,ballot,sync}) => {
     expect((await host.timeout(3000).emitWithAck('replace_offline_player',{roomCode,targetPlayerName:names[1]})).error).toMatch(/practice/);
+    const first = (await sync()).leaderIndex;
     for (let i=0;i<5;i++) {
-      expect((await sync()).leaderIndex).toBe(i);
+      expect((await sync()).leaderIndex).toBe((first + i) % names.length);
       const {approved,room,votes} = await ballot(names.slice(0,2),3);
       expect(approved).toBe(false);
       expect(Object.keys(votes)).toHaveLength(6);

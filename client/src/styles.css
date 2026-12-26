@@ -613,6 +613,19 @@ label { display: block; font-size: 1rem; color: #8a7a62; margin-bottom: 14px; }
 .badge-approve { background: #1a3452; color: #4a8ecf; padding: 2px 8px; border-radius: 999px; font-size: 1rem; font-weight: 700; }
 .badge-reject  { background: #4d1e1e; color: #d04848; padding: 2px 8px; border-radius: 999px; font-size: 1rem; font-weight: 700; }
 
+.speaking-order {
+  border-top: 1px solid #24384e;
+  margin-top: 16px;
+  padding-top: 12px;
+}
+.speaking-order ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
+  gap: 4px 1.5em;
+  padding-inline-start: 1.5em;
+}
+.speaking-order li { overflow-wrap: anywhere; }
+
 /* ---- Player card grid (team / assassination selection) ---- */
 .player-grid {
   display: grid;
@@ -760,4 +773,46 @@ label { display: block; font-size: 1rem; color: #8a7a62; margin-bottom: 14px; }
 .log-message {
   color: #c8d8e8;
   word-break: break-all;
+}
+
+.info-role-covered {
+  text-align: center;
+}
+.info-role-reveal {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  border: 0;
+  background: none;
+  color: inherit;
+  padding: 0;
+  cursor: pointer;
+}
+.lobby-options summary {
+  list-style: none;
+}
+.lobby-options summary::-webkit-details-marker {
+  display: none;
+}
+.lobby-options summary::after {
+  content: '▾';
+  margin-left: 8px;
+}
+.lobby-options[open] summary::after {
+  content: '▴';
+}
+
+.phase-result {
+  margin-bottom: 12px;
+  color: #e2b96f;
+  font-weight: 700;
+}
+.rejection-count {
+  color: #3a2a0a;
+  font-size: .78rem;
+}
+.rejection-warning {
+  color: #671b16;
+  font-size: .8rem;
+  font-weight: 700;
 }

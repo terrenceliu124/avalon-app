@@ -1,13 +1,13 @@
 import { test, expect } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
-import { lobby } from './lobby.js';
+import { lobby, skipNightCeremony, proposalLeader } from './lobby.js';
 
 async function start(browser) {
   const seats = await lobby(browser);
   const { page } = seats[0];
   await page.getByTestId('start-game-btn').tap();
   await page.getByText('Begin the Night').tap();
-  await page.getByText('Begin the Day').tap();
+  await skipNightCeremony(page);
   await expect(page.getByText('Quest Proposal')).toBeVisible();
   return seats;
 }
@@ -20,15 +20,32 @@ async function capture(page, issue, results) {
   writeFileSync(file + '.json', JSON.stringify(results, null, 2));
 }
 
-test('a phone returning to a secret quest conceals both alignments until tapped', async ({ browser }) => {
+test('AV-030 a secret quest starts covered for both alignments and re-covers after backgrounding', async ({ browser, browserName }) => {
   const seats = await start(browser);
-  const { page } = seats[0];
   const team = ['evil','good'].map(team => seats.find(s => s.events.some(e => e.event === 'role_assigned' && e.player.team === team)));
-  for (const s of team) await page.locator('.player-card-name').filter({ hasText:s.name }).tap();
-  await page.getByText('Send Proposal', {exact:false}).tap();
+  const leader = await proposalLeader(seats);
+  for (const s of team) await leader.locator('.player-card-name').filter({ hasText:s.name }).tap();
+  await leader.getByText('Send Proposal', {exact:false}).tap();
   await Promise.all(seats.map(s => s.page.getByAltText('Approve',{exact:true}).tap()));
+  await Promise.all(team.map(({ page }) => expect(page.getByRole('heading', { name: 'Quest', exact: true })).toBeVisible()));
+  const gate = page => page.getByRole('button', { name: 'Reveal cards', exact: true });
+  const initial = await Promise.all(team.map(async ({ page }) => ({
+    revealAvailable: await gate(page).isVisible(),
+    faceCards: await page.getByAltText(/^(Fail|Success)$/).count(),
+  })));
+  const stage = process.env.SECRET_ACTIONS_EVIDENCE;
+  if (['before', 'after'].includes(stage)) {
+    const prefix = `../artifacts/AV-030/${stage}-${browserName}-quest`;
+    await Promise.all(team.map(({ page }, index) => page.screenshot({
+      path: `${prefix}-${['evil', 'good'][index]}.png`, animations: 'disabled', scale: 'css',
+    })));
+    writeFileSync(`${prefix}.json`, JSON.stringify({ browserName, viewport: team[0].page.viewportSize(), initial }, null, 2) + '\n');
+  }
+  expect(initial).toEqual(Array.from({ length: 2 }, () => ({ revealAvailable: true, faceCards: 0 })));
+
   const covered = [];
   for (const { page } of team) {
+    await gate(page).tap();
     await expect(page.getByAltText('Success',{exact:true})).toBeVisible();
     await page.evaluate(() => {
       window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
@@ -47,8 +64,9 @@ test('a phone returning to a secret quest conceals both alignments until tapped'
 });
 
 test('the leader must nominate distinct people', async ({ browser }) => {
-  const [host] = await start(browser);
-  const {page} = host;
+  const seats = await start(browser);
+  const [host] = seats;
+  const page = await proposalLeader(seats);
   const code = host.events.find(e => e.room).room.code;
   const phase = await page.evaluate(async roomCode => {
     const {default:socket} = await import('/src/socket.js');
@@ -69,7 +87,8 @@ test('Oberon stays hidden from Evil but raises a thumb for Merlin', async ({ bro
   await expect(role).toBeChecked();
   await page.getByTestId('start-game-btn').tap();
   await page.getByText('Begin the Night').tap();
-  await expect(page.getByText('Begin the Day')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Pause',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Pause',exact:true}).click();
   const code = host.events.find(e=>e.room).room.code;
   await page.evaluate(async roomCode=>{
     const {default:socket} = await import('/src/socket.js');

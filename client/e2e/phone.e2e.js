@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { lobby } from './lobby.js';
+import { lobby, skipNightCeremony, proposalLeader } from './lobby.js';
 
 test.use({ trace: 'off' });
 
@@ -42,6 +42,39 @@ test('switching away conceals an open role card and private information panel', 
   expect({ cardCovered, panelClosed }).toEqual({ cardCovered: true, panelClosed: true });
 });
 
+test('AV-032 opening History covers the underlying role card before and after dismissal', async ({ browser, browserName }) => {
+  const [host, guest] = await lobby(browser);
+  const { page } = guest;
+  await host.page.getByTestId('start-game-btn').click();
+  const card = page.locator('.role-card');
+  const front = card.locator('.flip-card-face--front[aria-hidden="false"]');
+  const badge = card.locator('.badge');
+  await card.getByText('Tap to reveal', { exact: true }).tap();
+  await expect(badge).toBeVisible();
+  await expect(front).toHaveCount(1);
+
+  const stage = process.env.HISTORY_PRIVACY_EVIDENCE;
+  const prefix = ['before', 'after'].includes(stage) && `../artifacts/AV-032/${stage}-${browserName}`;
+  const snapshot = async label => {
+    const exposed = { roleFaceExposed: await front.count() > 0, teamBadgeVisible: await badge.isVisible() };
+    if (prefix) await page.screenshot({ path: `${prefix}-${label}.png`, animations: 'disabled', scale: 'css' });
+    return exposed;
+  };
+
+  await page.getByRole('button', { name: 'Game info' }).tap();
+  const panel = page.locator('.info-panel-body');
+  await expect(panel.getByText('No deeds recorded yet.')).toBeVisible();
+  await expect(panel.locator('.role-card-img-sm, .role-desc')).toHaveCount(0);
+  const open = await snapshot('open');
+  await page.getByRole('button', { name: 'Close', exact: true }).tap();
+  await expect(panel).toHaveCount(0);
+  const closed = await snapshot('closed');
+  if (prefix) writeFileSync(`${prefix}.json`, JSON.stringify({ browserName, viewport: page.viewportSize(), open, closed }, null, 2) + '\n');
+  const covered = { roleFaceExposed: false, teamBadgeVisible: false };
+  expect({ open, closed }).toEqual({ open: covered, closed: covered });
+  await expect(card.getByText('Tap to reveal', { exact: true })).toBeVisible();
+});
+
 test('three slow reconnects then an accidental tab close preserve a submitted vote', async ({ browser }) => {
   // Explicit contexts survive closing their last tab, unlike browser.newPage().
   const contexts = { newPage: async () => (await browser.newContext()).newPage() };
@@ -51,11 +84,12 @@ test('three slow reconnects then an accidental tab close preserve a submitted vo
   const cdp = await ctx.newCDPSession(voter.page);
   await host.page.getByTestId('start-game-btn').click();
   await host.page.getByText('Begin the Night').click();
-  await host.page.getByText('Begin the Day').click();
+  await skipNightCeremony(host.page);
+  const leader = await proposalLeader(seats);
   for (const seat of [host, voter]) {
-    await host.page.locator('.player-card-name').filter({ hasText: seat.name }).tap();
+    await leader.locator('.player-card-name').filter({ hasText: seat.name }).tap();
   }
-  await host.page.getByText('Send Proposal', { exact: false }).click();
+  await leader.getByText('Send Proposal', { exact: false }).click();
   await voter.page.getByAltText('Reject', { exact: true }).click();
   await expect(observer.page.getByText('1 of 5 have voted')).toBeVisible();
   const latest = () => observer.events.filter(e => e.event === 'room_updated').at(-1).room;
@@ -89,7 +123,7 @@ test('three slow reconnects then an accidental tab close preserve a submitted vo
     await expect(reopened.getByAltText('Reject', {exact:true})).toHaveCount(0);
     await Promise.all(seats.filter(s => s !== voter).map(s => s.page.getByAltText('Approve', { exact:true }).click()));
     await expect(reopened.getByRole('heading', { name:'Quest', exact:true })).toBeVisible();
-    expect(observer.events.find(e => e.event === 'vote_result').votes)
+    await expect.poll(() => observer.events.find(e => e.event === 'vote_result')?.votes)
       .toEqual({ Ada:true, Ben:false, Cam:true, Dan:true, Eve:true });
   }
   if (file) writeFileSync(file + '.json', JSON.stringify({ samples, resumedVoteAndReachedQuest:available }, null, 2));

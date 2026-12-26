@@ -1,0 +1,10 @@
+{
+  "browserName": "chromium",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "voteCount": 4,
+  "offlineSeat": "Cam",
+  "hostEndAvailable": false
+}

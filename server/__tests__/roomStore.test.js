@@ -67,6 +67,10 @@ test('downtime counts toward existing expiry and a new join cancels lobby cleanu
   const lobby = createRoom('Ada', 'host').code;
   const game = createRoom('Ben', 'guest').code;
   getRoom(game).phase = 'voting';
+  const finished = createRoom('Dee', 'finished').code;
+  Object.assign(getRoom(finished), { phase: 'game_over', gameOverAt: Date.now() });
+  const nextLobby = createRoom('Eve', 'next').code;
+  getRoom(nextLobby).gameNumber = 1;
   restart();
   const joined = createRoom('Cam', 'cam').code;
   restart();
@@ -76,9 +80,13 @@ test('downtime counts toward existing expiry and a new join cancels lobby cleanu
   restart();
   expect(getRoom(lobby)).toBeNull();
   expect(getRoom(game).phase).toBe('voting');
+  expect(getRoom(finished).phase).toBe('game_over');
+  expect(getRoom(nextLobby)).toMatchObject({ phase: 'lobby', gameNumber: 1 });
   clock.mockReturnValue(100000 + 4 * 3600000);
   restart();
   expect(getRoom(game)).toBeNull();
+  expect(getRoom(finished)).toBeNull();
+  expect(getRoom(nextLobby)).toBeNull();
 });
 
 test('interrupted write leaves the last committed transition intact', () => {

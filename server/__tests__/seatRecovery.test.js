@@ -27,7 +27,7 @@ test('only the current host can restore the matching seat once',()=>{
   expect(attach).toHaveBeenCalledTimes(1);
 });
 
-test.each(['expired','cancelled','new connection','occupied','removed','bot','game over','device offline'])('rejects %s requests',reason=>{
+test.each(['expired','cancelled','new connection','occupied','removed','bot','device offline','departed'])('rejects %s requests',reason=>{
   const {socket,room,player,attach,code} = setup();
   if (reason==='expired') jest.advanceTimersByTime(120001);
   if (reason==='cancelled') cancel(socket);
@@ -35,7 +35,7 @@ test.each(['expired','cancelled','new connection','occupied','removed','bot','ga
   if (reason==='occupied') player.connected = true;
   if (reason==='removed') room.players = [];
   if (reason==='bot') player.isBot = true;
-  if (reason==='game over') room.phase = 'game_over';
+  if (reason==='departed') player.departed = true;
   if (reason==='device offline') socket.connected = false;
   expect(approve(room,'h','Ben',code)).toBeTruthy();
   expect(attach).not.toHaveBeenCalled();

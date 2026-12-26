@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { lobby } from './lobby.js';
+import { lobby, skipNightCeremony, proposalLeader, playSuccessCard } from './lobby.js';
 
 // Run each game in its own real server process. Only the QA process can
 // advance the cleanup clock, via IPC. No test routes in the application.
@@ -73,13 +73,15 @@ test('confirmed offline replacements preserve a reject and unblock the quest', a
   const [ada, ben, cam, dan, eve] = game.seats;
   const page = ada.page;
   const practice = page.getByRole('checkbox', { name:/Practice mode/ });
+  await page.getByText('Game Options', { exact:true }).click();
   await practice.click();
   await expect(practice).toBeChecked();
   await page.getByTestId('start-game-btn').click();
   await page.getByText('Begin the Night').click();
-  await page.getByText('Begin the Day').click();
-  for (const name of ['Ada','Ben']) await page.locator('.player-card-name').filter({hasText:name}).click();
-  await page.getByText('Send Proposal', {exact:false}).click();
+  await skipNightCeremony(page);
+  const leader = await proposalLeader([ada, ben, cam, dan, eve]);
+  for (const name of ['Ada','Ben']) await leader.locator('.player-card-name').filter({hasText:name}).click();
+  await leader.getByText('Send Proposal', {exact:false}).click();
   await cam.page.getByAltText('Reject', {exact:true}).click();
   await Promise.all([ada,dan,eve].map(s => s.page.getByAltText('Approve', {exact:true}).click()));
   await expect(page.getByText('4 of 5 have voted')).toBeVisible();
@@ -101,7 +103,7 @@ test('confirmed offline replacements preserve a reject and unblock the quest', a
       result.confirmations++;
     }
     await page.getByRole('button', {name:'Close', exact:true}).click();
-    await page.getByAltText('Success', {exact:true}).click();
+    await playSuccessCard(page);
     await expect(dan.page.getByText('Quest Proposal')).toBeVisible();
     const votes = dan.events.find(e => e.event === 'vote_result').votes;
     result.rejectPreserved = votes.Cam === false;
@@ -140,3 +142,60 @@ test('all five seats survive a six-minute break', async ({ game }) => {
   report('AV-015',result);
   expect(result.restoredRoles).toBe(5);
 });
+
+async function snapshotRoom(page, roomCode) {
+  return page.evaluate(async roomCode => {
+    const { default: socket } = await import('/src/socket.js');
+    return socket.timeout(3000).emitWithAck('sync_room', { roomCode });
+  }, roomCode);
+}
+
+for (const stage of ['finished', 'next-lobby']) {
+  test(`AV-033 ${stage} preserves all five seats on the original invite after a six-minute break`, async ({ game, browserName }) => {
+    const { seats } = game;
+    const [{ page: host }] = seats;
+    const code = await host.locator('.room-code-value').innerText();
+    const invite = new URL(`/?room=${code}`, host.url()).href;
+    await host.getByTestId('start-game-btn').click();
+    await host.getByText('Begin the Night').click();
+    await skipNightCeremony(host);
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const leader = await proposalLeader(seats);
+      for (const name of ['Ada', 'Ben']) {
+        await leader.locator('.player-card-name').filter({ hasText: name }).click();
+      }
+      await leader.getByText(/Send Proposal/).click();
+      await Promise.all(seats.map(({ page }) => page.getByAltText('Reject', { exact: true }).click()));
+    }
+    const ended = page => page.getByRole('heading', { name: 'Darkness Triumphs!' });
+    await Promise.all(seats.map(({ page }) => expect(ended(page)).toBeVisible()));
+    const inLobby = stage === 'next-lobby';
+    if (inLobby) await host.getByRole('button', { name: 'Game Settings', exact: true }).click();
+    const returnedToTable = page => inLobby ? page.getByTestId('room-code') : ended(page);
+    await Promise.all(seats.map(({ page }) => expect(returnedToTable(page)).toBeVisible()));
+    const original = (await snapshotRoom(host, code)).room;
+    const order = original.players.map(({ name }) => name);
+    const contexts = seats.map(({ page }) => page.context());
+    await Promise.all(seats.map(({ page }) => page.close()));
+    let status;
+    await expect.poll(async () => (status = await game.sweep(code, 6 * 60 * 1000))).not.toBe('waiting');
+    const evidenceStage = process.env.TABLE_BREAK_EVIDENCE;
+    const path = ['before', 'after'].includes(evidenceStage) && `../artifacts/AV-033/${evidenceStage}-${browserName}-${stage}`;
+    const results = await Promise.all(contexts.map(async (context, index) => {
+      const page = await context.newPage();
+      await page.goto(invite);
+      await returnedToTable(page).or(page.getByText('Room session expired. Please join again.', { exact: true })).waitFor();
+      if (path && index === 0) await page.screenshot({ path: `${path}.png`, animations: 'disabled', scale: 'css' });
+      if (!await returnedToTable(page).isVisible()) return { sameSeat: false, sameOrder: false, samePhase: false };
+      const { room, player } = await snapshotRoom(page, code);
+      return {
+        sameSeat: player.name === seats[index].name,
+        sameOrder: JSON.stringify(room.players.map(({ name }) => name)) === JSON.stringify(order),
+        samePhase: room.phase === original.phase && room.gameNumber === original.gameNumber,
+      };
+    }));
+    if (path) writeFileSync(`${path}.json`, JSON.stringify({ simulatedMinutes: 6, stage, status, results }, null, 2) + '\n');
+    expect(status).toBe('retained');
+    expect(results).toEqual(seats.map(() => ({ sameSeat: true, sameOrder: true, samePhase: true })));
+  });
+}

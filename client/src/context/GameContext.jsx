@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useReducer, useRef } from 'react';
 import socket from '../socket';
-import { currentSeat, saveSeat, prepareRetry, clearSeat, forgetSeat } from '../seatStorage';
+import { currentSeat, saveSeat, prepareRetry, clearSeat, availableSeats } from '../seatStorage';
 
 const initialState = {
   room: null,
@@ -10,8 +10,6 @@ const initialState = {
   error: null,
   voteProgress: null,
   questProgress: null,
-  voteResult: null,
-  questResult: null,
   devMode: false,
   devWinner: null,
   reconnecting: !!currentSeat(),
@@ -22,17 +20,18 @@ function reducer(state, action) {
   switch (action.type) {
     case 'ROOM_JOINED':
       return { ...initialState, devMode: state.devMode, room: action.room, player: action.player, roomCode: action.code, error: null, reconnecting: false };
-    case 'ROOM_UPDATED':
+    case 'ROOM_UPDATED': {
       if (state.roomCode !== action.room.code || state.reconnecting) return state;
+      const newGame = (state.room?.gameNumber ?? 0) !== (action.room.gameNumber ?? 0);
       return {
         ...state,
+        ...(newGame ? { player: state.player && { name: state.player.name }, nightVision: null } : {}),
         room: action.room,
         // Clear transient fields when phase advances
-        voteResult: null,
-        questResult: null,
         voteProgress: null,
         questProgress: null,
       };
+    }
     case 'ROLE_ASSIGNED':
       return { ...state, player: action.player, nightVision: action.nightVision };
     case 'SET_ERROR':
@@ -43,10 +42,6 @@ function reducer(state, action) {
       return { ...state, voteProgress: { voteCount: action.voteCount, totalPlayers: action.totalPlayers, notVoted: action.notVoted } };
     case 'QUEST_UPDATE':
       return { ...state, questProgress: { cardCount: action.cardCount, teamSize: action.teamSize, notPlayed: action.notPlayed } };
-    case 'VOTE_RESULT':
-      return { ...state, voteResult: { votes: action.votes, approved: action.approved, room: action.room } };
-    case 'QUEST_RESULT':
-      return { ...state, questResult: { fails: action.fails, questFailed: action.questFailed } };
     case 'SET_RECONNECTING':
       return { ...state, reconnecting: action.value };
     case 'SET_DEV_WINNER':
@@ -67,12 +62,18 @@ export const GameContext = createContext(null);
 export function GameProvider({ children }) {
   const [state, dispatch] = useReducer(reducer, initialState);
   const resumeHandler = useRef(null);
+  const nightAudio = useRef(null);
+  const initialInvite = useRef(new URLSearchParams(window.location.search).get('room'));
 
   useEffect(() => {
     let retryTimer;
     let syncing = false;
+    const invite = initialInvite.current;
+    let candidates = invite ? availableSeats(invite) : [];
     function handleConnect() {
-      restore(currentSeat());
+      const seat = currentSeat() || (candidates.length === 1 ? candidates[0] : null);
+      candidates = [];
+      restore(seat);
     }
     function restore(seat) {
       if (!seat) return;
@@ -107,10 +108,6 @@ export function GameProvider({ children }) {
         if (!socket.connected || socket.id !== id || currentSeat()?.roomCode !== roomCode) return;
         if (error || !snapshot?.room) return socket.io.engine?.close();
         const { room, player, nightVision } = snapshot;
-        if (room.phase === 'game_over') {
-          const seat = currentSeat();
-          forgetSeat({ ...seat, resumeToken: seat.backup });
-        }
         dispatch({ type: 'ROOM_UPDATED', room });
         dispatch({ type: 'ROLE_ASSIGNED', player, nightVision });
       });
@@ -163,21 +160,21 @@ export function GameProvider({ children }) {
       dispatch({ type: 'RESET' });
       dispatch({ type: 'SET_ERROR', message: 'Your seat moved to another session.' });
     });
-    socket.on('rejoin_failed', ({ active } = {}) => {
+    socket.on('rejoin_failed', ({ active, substituted } = {}) => {
       stopRetry();
       const previous = currentSeat();
-      clearSeat(!active);
+      clearSeat(!active && !substituted);
       dispatch({ type: 'RESET', joinName:previous?.playerName, joinCode:previous?.roomCode });
-      dispatch({ type: 'SET_ERROR', message: active
+      const message = substituted ? 'A bot holds your seat until the next game.' : active
         ? 'This seat is active in another tab. Close it and retry in a moment.'
-        : 'Room session expired. Please join again.' });
+        : 'Room session expired. Please join again.';
+      dispatch({ type: 'SET_ERROR', message });
     });
 
     socket.on('room_updated', ({ room }) => {
       if (retryTimer) return;
       const seat = currentSeat();
       if (seat && seat.roomCode !== room.code) return;
-      if (seat && room.phase === 'game_over') forgetSeat({ ...seat, resumeToken: seat.backup });
       dispatch({ type: 'ROOM_UPDATED', room });
     });
 
@@ -191,14 +188,6 @@ export function GameProvider({ children }) {
 
     socket.on('quest_update', ({ cardCount, teamSize, notPlayed }) => {
       dispatch({ type: 'QUEST_UPDATE', cardCount, teamSize, notPlayed });
-    });
-
-    socket.on('vote_result', ({ votes, approved, room }) => {
-      dispatch({ type: 'VOTE_RESULT', votes, approved, room });
-    });
-
-    socket.on('quest_result', ({ fails, questFailed }) => {
-      dispatch({ type: 'QUEST_RESULT', fails, questFailed });
     });
 
     socket.on('all_rooms', ({ rooms }) => {
@@ -235,8 +224,6 @@ export function GameProvider({ children }) {
       socket.off('role_assigned');
       socket.off('vote_update');
       socket.off('quest_update');
-      socket.off('vote_result');
-      socket.off('quest_result');
       socket.off('all_rooms');
       socket.off('dev_auth_result');
       socket.off('error');
@@ -245,13 +232,10 @@ export function GameProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    if (!state.roomCode) return;
     try {
       const url = new URL(window.location.href);
-      if (state.roomCode) {
-        url.searchParams.set('room', state.roomCode);
-      } else {
-        url.searchParams.delete('room');
-      }
+      url.searchParams.set('room', state.roomCode);
       window.history.replaceState(null, '', url.toString());
     } catch {
       // jsdom (tests) may throw on about:blank — silently ignore
@@ -259,7 +243,7 @@ export function GameProvider({ children }) {
   }, [state.roomCode]);
 
   return (
-    <GameContext.Provider value={{ state, dispatch, socket, resume: seat => resumeHandler.current?.(seat) }}>
+    <GameContext.Provider value={{ state, dispatch, socket, nightAudio, resume: seat => resumeHandler.current?.(seat) }}>
       {children}
     </GameContext.Provider>
   );

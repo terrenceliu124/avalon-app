@@ -4,11 +4,10 @@ import { useGame } from '../context/GameContext';
 import MissionHeader from '../components/MissionHeader';
 import TokenButton from '../components/TokenButton';
 import { PAGE_BACKGROUND, cardTexturedStyle } from '../assets';
-import { getRequiredPlayers } from '../gameUtils';
 
 export default function VotingPage() {
   const { state } = useGame();
-  const { room, player, voteProgress, voteResult } = state;
+  const { room, player, voteProgress } = state;
   const { send, pending: pendingVote, confirmed, warning } = useSubmission('submit_vote', 'vote');
 
   const hasVoted = confirmed || room.votes && player && room.votes[player.name] !== undefined;
@@ -93,29 +92,6 @@ export default function VotingPage() {
         )}
       </div>
 
-      {voteResult && (
-        <div className="overlay">
-          <div className={`overlay-card${voteResult.approved ? ' overlay-card--approved' : ' overlay-card--rejected'}`}>
-            <div className="overlay-result-glyph" style={{ color: voteResult.approved ? '#4a8ecf' : '#d04848' }}>
-              {voteResult.approved ? '⚔' : '✕'}
-            </div>
-            <div className="overlay-title" style={{ color: voteResult.approved ? '#4a8ecf' : '#d04848' }}>
-              {voteResult.approved ? 'The Party Sets Forth!' : 'The Party Is Turned Back!'}
-            </div>
-            {voteResult.votes && (
-              <ul className="sees-list" style={{ textAlign: 'left', margin: '12px 0' }}>
-                {Object.entries(voteResult.votes).map(([name, v]) => (
-                  <li key={name}>
-                    <span>{name}</span>
-                    <span style={{ color: v ? '#4a8ecf' : '#d04848' }}>{v ? 'Approve' : 'Reject'}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <p style={{ color: '#888', fontSize: '0.85rem' }}>Proceeding…</p>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

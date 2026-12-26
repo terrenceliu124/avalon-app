@@ -3,8 +3,8 @@ const deadlines = new WeakMap();
 
 function restoreHost(room) {
   const host = room.players.find(p => p.isHost);
-  if (!host || host.connected !== false || room.phase === 'game_over') return false;
-  if (room.phase !== 'lobby' && Date.now() < deadlines.get(room)) return false;
+  if (!host || host.connected !== false) return false;
+  if (!['lobby', 'game_over'].includes(room.phase) && Date.now() < deadlines.get(room)) return false;
   const next = room.players.find(p => !p.isBot && p.connected !== false);
   if (!next) return false;
   host.isHost = false;
@@ -15,8 +15,7 @@ function restoreHost(room) {
 }
 
 function hostOffline(room, broadcast) {
-  if (room.phase === 'lobby') return restoreHost(room);
-  if (room.phase === 'game_over') return;
+  if (['lobby', 'game_over'].includes(room.phase)) return restoreHost(room);
   const deadline = Date.now() + graceMs;
   deadlines.set(room, deadline);
   setTimeout(() => {

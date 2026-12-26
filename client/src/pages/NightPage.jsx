@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useGame } from '../context/GameContext';
 import MissionTrack from '../components/MissionTrack';
-import { PAGE_BACKGROUND, NIGHT_CEREMONY_CONFIG, cardScrollStyle, cardTexturedStyle } from '../assets';
+import { PAGE_BACKGROUND, cardTexturedStyle } from '../assets';
 
 function buildCeremonySteps(selectedRoles) {
   const hasOberon = selectedRoles.includes('Oberon');
@@ -71,7 +71,7 @@ function buildCeremonySteps(selectedRoles) {
 }
 
 export default function NightPage() {
-  const { socket, state } = useGame();
+  const { socket, state, nightAudio } = useGame();
   const { room, player, roomCode } = state;
 
   const myPlayer = room.players.find(p => p.name === player?.name);
@@ -97,13 +97,13 @@ export default function NightPage() {
   }
 
   // Host view
-  return <HostNightView socket={socket} room={room} roomCode={roomCode} bgStyle={bgStyle} />;
+  return <HostNightView socket={socket} room={room} roomCode={roomCode} bgStyle={bgStyle} nightAudio={nightAudio} />;
 }
 
 const INTERVAL_OPTIONS = [3000, 5000, 8000, 10000]; // ms
 const REPEAT_OPTIONS   = [1, 2, 3];
 
-function HostNightView({ socket, room, roomCode, bgStyle }) {
+function HostNightView({ socket, room, roomCode, bgStyle, nightAudio }) {
   const steps = buildCeremonySteps(room.selectedRoles || []);
   const total = steps.length;
 
@@ -114,6 +114,7 @@ function HostNightView({ socket, room, roomCode, bgStyle }) {
   const [repeatIdx, setRepeatIdx] = useState(saved?.repeatIdx ?? 0);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const run = useRef(null);
+  const hostAudio = useRef(null);
 
   function stopSequencer() {
     const active = run.current;
@@ -146,7 +147,8 @@ function HostNightView({ socket, room, roomCode, bgStyle }) {
       setPlayState('done');
       return;
     }
-    const audio = new Audio();
+    const audio = hostAudio.current ?? new Audio();
+    hostAudio.current = audio;
     const active = { audio, timer: null };
     run.current = active;
     setPlayState('playing');
@@ -188,10 +190,20 @@ function HostNightView({ socket, room, roomCode, bgStyle }) {
   }
 
   useEffect(() => {
+    const primer = nightAudio.current;
+    const start = requestAnimationFrame(() => {
+      if (!saved && !document.hidden && primer?.roomCode === roomCode &&
+          primer.gameNumber === (room.gameNumber ?? 0)) {
+        hostAudio.current = primer.audio;
+        nightAudio.current = null;
+        startSequencer();
+      }
+    });
     const hide = () => { if (document.hidden) pauseSequencer(); };
     document.addEventListener('visibilitychange', hide);
     window.addEventListener('pagehide', pauseSequencer);
     return () => {
+      cancelAnimationFrame(start);
       document.removeEventListener('visibilitychange', hide);
       window.removeEventListener('pagehide', pauseSequencer);
       stopSequencer();
@@ -343,14 +355,14 @@ function HostNightView({ socket, room, roomCode, bgStyle }) {
         </div>
       </div>
 
-      <div className="card" style={cardTexturedStyle}>
+      {playState !== 'playing' && <div className="card" style={cardTexturedStyle}>
         <button
           className="btn btn-primary"
           onClick={() => socket.emit('advance_to_team_proposal', { roomCode })}
         >
           Begin the Day
         </button>
-      </div>
+      </div>}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { lobby } from './lobby.js';
+import { lobby, beginNightCeremony } from './lobby.js';
 
 test.use({ trace: 'off' });
 
@@ -22,7 +22,7 @@ test('night host handoff stops the old speaker and resumes instruction two', asy
 
   await ada.page.getByTestId('start-game-btn').click();
   await ada.page.getByText('Begin the Night').click();
-  await ada.page.getByText('Begin Ceremony').click();
+  await beginNightCeremony(ada.page);
   await ada.page.getByRole('button', {name:'Game info'}).click();
   await ada.page.getByRole('button', {name:'Room',exact:true}).click();
   const transfer = ada.page.locator('.info-panel-body li').filter({hasText:'Ben'}).getByText('Make Host');

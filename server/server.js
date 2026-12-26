@@ -1,3 +1,4 @@
+const { randomInt } = require('node:crypto');
 const { replaceOffline, graceMs } = require('./absence');
 const { publicRoom } = require('./publicRoom');
 const express = require('express');
@@ -5,7 +6,7 @@ const http = require('http');
 const path = require('path');
 const { Server } = require('socket.io');
 const cors = require('cors');
-const { createRoom, joinRoom, getRoom, deleteRoom, makePlayer, makeBot, getRooms, findPlayerRoom, cleanupExpiredRooms } = require('./gameManager');
+const { createRoom, joinRoom, getRoom, makeBot, getRooms, findPlayerRoom, cleanupExpiredRooms } = require('./gameManager');
 const { TEAM_COUNTS, assignRoles, assignRolesWithForced, computeNightVision, getTeamSize, requiresTwoFails, checkWin, advanceLeader } = require('./gameLogic');
 
 const { restoreHost, hostOffline } = require('./hostRecovery');
@@ -105,8 +106,12 @@ io.on('connection', (socket) => {
     const seat = room.players[index];
     revokeSeat(room, seat.name);
     seat.connected = false;
+    seat.departed = true;
     seat.id = 'finished-' + index;
-    if (room.host === socket.id) room.host = seat.id;
+    if (room.host === socket.id) {
+      room.host = seat.id;
+      restoreHost(room);
+    }
     if (!room.players.some(p => !p.isBot && p.connected !== false)) room.emptyAt = Date.now();
     publish(io.to(room.code), 'room_updated', { room: publicRoom(room) });
     return true;
@@ -137,33 +142,54 @@ io.on('connection', (socket) => {
     respond(ack);
   });
 
-  onChange('rematch', (data, ack) => {
-    const old = getRoom(data?.roomCode);
-    if (!old || old.phase !== 'game_over') return respond(ack, 'This finished room is no longer available.');
-    const online = old.players.filter(p => !p.isBot && p.connected !== false &&
-      io.sockets.sockets.get(p.id)?.rooms.has(old.code));
-    const host = online.find(p => p.id === old.host) || online[0];
-    if (host?.id !== socket.id) return respond(ack, 'Only the host can start the next room.');
-
-    // Build the complete lobby before notifying anyone. Never copy private
-    // cards, action history or previous seat credentials across games.
-    const { code } = createRoom(host.name, host.id);
-    const room = getRoom(code);
-    room.players = online.map(p => makePlayer(p.id, p.name, p === host));
-    room.selectedRoles = [...old.selectedRoles];
-    room.showVotingHistory = old.showVotingHistory;
-    room.practice = !!old.practice;
-    const snapshot = publicRoom(room);
-    deleteRoom(old.code);
-    for (const player of room.players) {
-      const peer = io.sockets.sockets.get(player.id);
-      recovery.cancel(peer);
-      peer.leave(old.code);
-      peer.join(code);
-      publish(peer, player.isHost ? 'room_created' : 'room_joined', {
-        code, player, room: snapshot, ...credentials(room, player.name),
-      });
+  function returnToLobby(room) {
+    room.players = room.players.filter(player => !player.departed).map(player => {
+      const { role, team, roleSeen, substitute, ...seat } = player;
+      return substitute ? { ...seat, isBot: false, connected: false } : seat;
+    });
+    for (const key of ['ceremony', 'gameOverAt', 'winner', 'gameOverReason', 'assassinationTarget', 'revealedPlayers']) {
+      delete room[key];
     }
+    Object.assign(room, {
+      phase: 'lobby', leaderIndex: 0, currentMission: 1, rejectionCount: 0,
+      missionResults: [], proposedTeam: [], votes: {}, questCards: {}, history: [],
+      gameNumber: (room.gameNumber ?? 0) + 1,
+    });
+  }
+
+  onChange('rematch', (data, ack) => {
+    const room = getRoom(data?.roomCode);
+    if (!room || room.phase !== 'game_over') return respond(ack, 'This finished game is no longer available.');
+    const host = room.players.find(p => p.id === room.host && p.connected !== false) ||
+      room.players.find(p => !p.isBot && p.connected !== false);
+    if (host?.id !== socket.id) return respond(ack, 'Only the host can start the next game.');
+
+    if (room.host !== host.id) {
+      for (const player of room.players) player.isHost = player === host;
+      room.host = host.id;
+    }
+    returnToLobby(room);
+    const shouldDeal = !data?.settings && !startProblem(room);
+    if (shouldDeal && !dealRoles(room)) return respond(ack);
+    publish(io.to(room.code), 'room_updated', { room: publicRoom(room) });
+    respond(ack);
+  });
+
+  onChange('end_incomplete_game', (data, ack) => {
+    const room = getRoom(data?.roomCode);
+    if (!room || room.host !== socket.id) {
+      return respond(ack, 'Only the current host can end the game.');
+    }
+    if (data.gameNumber !== (room.gameNumber ?? 0) || room.phase === 'lobby' || room.phase === 'game_over') {
+      return respond(ack, 'This game has already ended.');
+    }
+    if (room.practice || !room.players.some(player => !player.isBot && !player.departed && player.connected === false)) {
+      return respond(ack, 'Ending an incomplete game requires an offline player in a standard game.');
+    }
+
+    returnToLobby(room);
+    room.lastGameIncomplete = true;
+    publish(io.to(room.code), 'room_updated', { room: publicRoom(room) });
     respond(ack);
   });
 
@@ -173,6 +199,7 @@ io.on('connection', (socket) => {
       return socket.emit('error', { message: 'Player name is required' });
     }
     if (Object.hasOwn(Object.prototype, playerName.trim())) return socket.emit('error', { message: 'Choose another name' });
+    recovery.cancel(socket);
     const { code, player } = createRoom(playerName.trim(), socket.id);
     enterRoom(code);
     serverLog('create', `"${playerName.trim()}" created room ${code}`);
@@ -181,10 +208,12 @@ io.on('connection', (socket) => {
   });
 
   function restoreSeat(room, playerName, token, fail, recoveryId, resume = false) {
-    const player = room?.players.find(p => !p.isBot && p.name === playerName);
+    const player = room?.players.find(p => p.name === playerName);
     if (!player || !validToken(room, playerName, token, recoveryId, resume)) {
       return fail('Invalid or expired room session');
     }
+    if (player.substitute) return fail('A bot holds your seat until the next game.', false, true);
+    if (player.isBot) return fail('Invalid or expired room session');
     if (resume && player.connected !== false && player.id !== socket.id) {
       return fail('This seat is active in another tab.', true);
     }
@@ -222,15 +251,18 @@ io.on('connection', (socket) => {
     const code = typeof roomCode === 'string' ? roomCode.toUpperCase().trim() : '';
     const room = getRoom(code);
     recovery.cancel(socket);
-    const offline = room?.players.find(p => !p.isBot && p.name === playerName.trim() && p.connected === false);
-    if (!rejoinToken && offline && room.phase !== 'game_over' && canEnter()) {
-      return recovery.request(socket, room, offline, () => {
-        if (!canEnter()) return 'This device has joined another room.';
-        attachSeat(room, offline);
+    const returning = room?.players.find(p => p.name === playerName.trim() && !p.departed);
+    if (rejoinToken === undefined && returning?.substitute) {
+      return respond(null, 'A bot holds your seat until the next game.');
+    }
+    if (rejoinToken === undefined && returning && !returning.isBot && returning.connected === false && canEnter(returning)) {
+      return recovery.request(socket, room, returning, () => {
+        if (!canEnter(returning)) return 'This device has joined another room.';
+        attachSeat(room, returning);
         return null;
       });
     }
-    if (rejoinToken || (room && room.phase !== 'lobby')) {
+    if (rejoinToken !== undefined || (room && room.phase !== 'lobby')) {
       return restoreSeat(room, playerName.trim(), rejoinToken, message => socket.emit('error', { message }));
     }
 
@@ -294,7 +326,7 @@ io.on('connection', (socket) => {
   onChange('rejoin_room', ({ roomCode, playerName, rejoinToken, resumeToken, recoveryId } = {}) => {
     const code = typeof roomCode === 'string' ? roomCode.toUpperCase().trim() : '';
     restoreSeat(getRoom(code), playerName, resumeToken || rejoinToken,
-      (reason, active) => socket.emit('rejoin_failed', { reason, active }), recoveryId, !!resumeToken);
+      (reason, active, substituted) => socket.emit('rejoin_failed', { reason, active, substituted }), recoveryId, !!resumeToken);
   });
 
   onChange('update_roles', ({ roomCode, selectedRoles }) => {
@@ -429,41 +461,57 @@ io.on('connection', (socket) => {
     });
   });
 
-  onChange('start_game', ({ roomCode, forcedRoles }) => {
-    if (forcedRoles && Object.keys(forcedRoles).length && !devAuthedSockets.has(socket.id)) {
-      return socket.emit('error', { message: 'Unauthorized' });
-    }
-    const room = getRoom(roomCode);
-    if (!room) return socket.emit('error', { message: 'Room not found' });
-    if (room.host !== socket.id) return socket.emit('error', { message: 'Only host can start' });
-    if (room.phase !== 'lobby') return socket.emit('error', { message: 'Game already started' });
-    if (room.players.length < 5) return socket.emit('error', { message: 'Need at least 5 players' });
-
-    const specialEvil = room.selectedRoles.filter(r => ['Morgana','Mordred','Oberon'].includes(r));
+  function startProblem(room) {
+    if (room.players.length < 5) return 'Need at least 5 players';
+    if (room.players.some(p => p.connected === false)) return 'Wait for offline players or remove their seats.';
+    const specialEvil = room.selectedRoles.filter(r => ['Morgana', 'Mordred', 'Oberon'].includes(r));
     if (specialEvil.length + 1 > TEAM_COUNTS[room.players.length].evil) {
-      return socket.emit('error', { message: 'Too many Evil roles for this player count' });
+      return 'Too many Evil roles for this player count';
     }
-    const result = (forcedRoles && Object.keys(forcedRoles).length > 0)
+    return null;
+  }
+
+  function dealRoles(room, forcedRoles) {
+    const result = forcedRoles && Object.keys(forcedRoles).length
       ? assignRolesWithForced(room.players, room.selectedRoles, room.players.length, forcedRoles)
       : assignRoles(room.players, room.selectedRoles, room.players.length);
-    if (result.error) return socket.emit('error', { message: result.error });
+    if (result.error) return result.error;
 
     room.players = result.players;
-    // Start with the first seat, even for a lobby restored from an older snapshot.
-    room.leaderIndex = 0;
+    delete room.lastGameIncomplete;
+    const humans = room.players.flatMap((player, index) => player.isBot ? [] : [index]);
+    room.leaderIndex = humans[randomInt(humans.length)];
     room.phase = 'role_reveal';
-    serverLog('start', `room ${roomCode} started (${room.players.length} players)`);
-    publish(io.to(roomCode), 'room_updated', { room: publicRoom(room) });
-
-    // Send each non-bot player their private role info
+    serverLog('start', `room ${room.code} started (${room.players.length} players)`);
+    publish(io.to(room.code), 'room_updated', { room: publicRoom(room) });
     for (const player of room.players) {
-      if (player.isBot) continue;
-      const playerSocket = io.sockets.sockets.get(player.id);
-      if (playerSocket) {
+      if (!player.isBot) {
         const nightVision = computeNightVision(player, room.players);
-        publish(playerSocket, 'role_assigned', { player, nightVision });
+        publish(io.to(player.id), 'role_assigned', { player, nightVision });
       }
     }
+    return null;
+  }
+
+  onChange('start_game', ({ roomCode, forcedRoles }) => {
+    if (forcedRoles && Object.keys(forcedRoles).length && !devAuthedSockets.has(socket.id)) {
+      return respond(null, 'Unauthorized');
+    }
+    const room = getRoom(roomCode);
+    if (!room) return respond(null, 'Room not found');
+    if (room.host !== socket.id) return respond(null, 'Only host can start');
+    if (room.phase !== 'lobby') return respond(null, 'Game already started');
+    const error = startProblem(room) || dealRoles(room, forcedRoles);
+    if (error) respond(null, error);
+  });
+
+  onChange('role_seen', data => {
+    const room = getRoom(data?.roomCode);
+    if (room?.phase !== 'role_reveal' || data.gameNumber !== (room.gameNumber ?? 0)) return;
+    const player = room.players.find(p => p.id === socket.id && !p.isBot && p.role);
+    if (!player || player.roleSeen) return;
+    player.roleSeen = true;
+    publish(io.to(room.code), 'room_updated', { room: publicRoom(room) });
   });
 
   onChange('advance_to_night', ({ roomCode }) => {
@@ -490,6 +538,7 @@ io.on('connection', (socket) => {
         step < 0 || step >= total || repeatIdx < 0 || repeatIdx > 2 ||
         intervalIdx < 0 || intervalIdx > 3) return;
     room.ceremony = { step, repeatIdx, intervalIdx, done: done === true && step === total - 1 };
+    if (room.ceremony.done) beginDay(room);
   });
 
   onChange('advance_to_team_proposal', ({ roomCode }) => {
@@ -497,22 +546,23 @@ io.on('connection', (socket) => {
     if (!room) return;
     if (room.host !== socket.id) return socket.emit('error', { message: 'Only host can advance' });
     if (room.phase !== 'night') return;
-    // If current leader is a bot, advance to first human leader
-    if (room.players[room.leaderIndex] && room.players[room.leaderIndex].isBot) {
-      advanceToHumanLeader(room);
-    }
+    beginDay(room);
+  });
+
+  function beginDay(room) {
+    if (room.players[room.leaderIndex]?.isBot) advanceToHumanLeader(room);
     room.phase = 'team_proposal';
     const leader = room.players[room.leaderIndex];
-    serverLog('phase', `room ${roomCode} → team_proposal, leader=${leader ? leader.name : '?'}`);
-    publish(io.to(roomCode), 'room_updated', { room: publicRoom(room) });
-  });
+    serverLog('phase', `room ${room.code} → team_proposal, leader=${leader?.name}`);
+    publish(io.to(room.code), 'room_updated', { room: publicRoom(room) });
+  }
 
   // --- Team proposal ---
 
-  onChange('propose_team', ({ roomCode, team, round }) => {
+  onChange('propose_team', ({ roomCode, team, round, gameNumber }) => {
     const room = getRoom(roomCode);
     if (!room) return socket.emit('error', { message: 'Room not found' });
-    if (round !== undefined && round !== room.history.length) {
+    if ((gameNumber ?? 0) !== (room.gameNumber ?? 0) || (round !== undefined && round !== room.history.length)) {
       return socket.emit('error', { message: 'This round has ended' });
     }
     if (room.phase !== 'team_proposal') return socket.emit('error', { message: 'Not in team proposal phase' });
@@ -538,10 +588,10 @@ io.on('connection', (socket) => {
 
   // --- Voting ---
 
-  onChange('submit_vote', ({ roomCode, vote, round }, ack) => {
+  onChange('submit_vote', ({ roomCode, vote, round, gameNumber }, ack) => {
     const room = getRoom(roomCode);
     if (!room) return socket.emit('error', { message: 'Room not found' });
-    if (round !== undefined && round !== room.history.length) {
+    if ((gameNumber ?? 0) !== (room.gameNumber ?? 0) || (round !== undefined && round !== room.history.length)) {
       return socket.emit('error', { message: 'This round has ended' });
     }
     if (room.phase !== 'voting') return socket.emit('error', { message: 'Not in voting phase' });
@@ -562,10 +612,10 @@ io.on('connection', (socket) => {
 
   // --- Quest phase ---
 
-  onChange('submit_quest_card', ({ roomCode, card, round }, ack) => {
+  onChange('submit_quest_card', ({ roomCode, card, round, gameNumber }, ack) => {
     const room = getRoom(roomCode);
     if (!room) return socket.emit('error', { message: 'Room not found' });
-    if (round !== undefined && round !== room.history.length) {
+    if ((gameNumber ?? 0) !== (room.gameNumber ?? 0) || (round !== undefined && round !== room.history.length)) {
       return socket.emit('error', { message: 'This round has ended' });
     }
     if (room.phase !== 'quest') return socket.emit('error', { message: 'Not in quest phase' });
@@ -599,10 +649,10 @@ io.on('connection', (socket) => {
     reply(room.players.filter(p => p.team === 'good').map(p => p.name));
   });
 
-  onChange('assassinate', ({ roomCode, targetName, round }) => {
+  onChange('assassinate', ({ roomCode, targetName, round, gameNumber }) => {
     const room = getRoom(roomCode);
     if (!room) return socket.emit('error', { message: 'Room not found' });
-    if (round !== undefined && round !== room.history.length) {
+    if ((gameNumber ?? 0) !== (room.gameNumber ?? 0) || (round !== undefined && round !== room.history.length)) {
       return socket.emit('error', { message: 'This round has ended' });
     }
     if (room.phase !== 'assassination') return socket.emit('error', { message: 'Not in assassination phase' });
@@ -778,15 +828,14 @@ function _resolveVotes(room, roomCode) {
       room.phase = 'quest';
       room.questCards = {};
 
-      // Auto-play bots on quest team (always success)
-      _autoBotQuestCards(room, roomCode);
     }
 
-    publish(io.to(roomCode), 'vote_result', { votes: completedVotes,
-      approved: !rejected, room: publicRoom(room) });
-    setTimeout(() => {
-      if (getRoom(roomCode) === room) publish(io.to(roomCode), 'room_updated', { room: publicRoom(room) });
-    }, 2000);
+    publish(io.to(roomCode), 'vote_result', {
+      ...(room.showVotingHistory !== false ? { votes: completedVotes } : {}),
+      approved: !rejected, room: publicRoom(room),
+    });
+    if (!rejected) _autoBotQuestCards(room, roomCode);
+    publish(io.to(roomCode), 'room_updated', { room: publicRoom(room) });
   }
 }
 
@@ -874,9 +923,7 @@ function _resolveQuest(room, roomCode) {
       missionResults: room.missionResults,
       room: publicRoom(room),
     });
-    setTimeout(() => {
-      if (getRoom(roomCode) === room) publish(io.to(roomCode), 'room_updated', { room: publicRoom(room) });
-    }, 2000);
+    publish(io.to(roomCode), 'room_updated', { room: publicRoom(room) });
   }
 }
 

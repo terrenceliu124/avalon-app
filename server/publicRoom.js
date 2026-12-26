@@ -10,10 +10,11 @@ function publicRoom(room) {
   } = room;
   const snapshot = {
     practice: !!room.practice,
+    gameNumber: room.gameNumber ?? 0,
     code, phase, host, selectedRoles, showVotingHistory, missionResults,
     rejectionCount, currentMission, leaderIndex, proposedTeam,
-    players: room.players.map(({ id, name, isHost, isBot, connected, avatar, replaceAt }) =>
-      ({ id, name, isHost, isBot, connected, avatar,
+    players: room.players.map(({ id, name, isHost, isBot, connected, avatar, replaceAt, departed }) =>
+      ({ id, name, isHost, isBot, connected, avatar, ...(departed ? { departed: true } : {}),
         ...(replaceAt ? { replaceInMs: Math.max(0, replaceAt - Date.now()) } : {}) })),
     votes: submitted(room.votes),
     questCards: submitted(room.questCards),
@@ -25,6 +26,10 @@ function publicRoom(room) {
       return record;
     }),
   };
+  if (phase === 'lobby' && room.lastGameIncomplete) snapshot.lastGameIncomplete = true;
+  if (phase === 'role_reveal') {
+    snapshot.rolesViewed = room.players.filter(p => !p.isBot && p.roleSeen).length;
+  }
   if (phase === 'night' && room.ceremony) snapshot.ceremony = room.ceremony;
   if (phase === 'game_over') {
     const { winner, gameOverReason, assassinationTarget, revealedPlayers } = room;

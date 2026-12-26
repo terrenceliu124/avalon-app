@@ -105,10 +105,10 @@ function cleanupExpiredRooms(ttlMs, gameTtlMs = 4 * 60 * 60 * 1000) {
   const now = Date.now();
   let count = 0;
   for (const [code, room] of rooms) {
-    // Players may discuss the result for a while before starting the next room.
+    // A table may take a break at the results screen or in the next lobby.
     const inactiveSince = room.emptyAt;
-    const ttl = room.phase === 'lobby' || room.phase === 'game_over' || room.gameOverAt != null
-      ? ttlMs : gameTtlMs;
+    const isNewLobby = room.phase === 'lobby' && !room.gameNumber;
+    const ttl = isNewLobby ? ttlMs : gameTtlMs;
     if (inactiveSince != null && now - inactiveSince >= ttl) {
       rooms.delete(code); count++;
     }

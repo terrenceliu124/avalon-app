@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
-import { lobby } from './lobby.js';
+import { lobby, skipNightCeremony } from './lobby.js';
 
-test('the first listed player proposes, then a rejection advances one seat', async ({browser}) => {
+test('the drawn leader proposes, then a rejection advances one physical seat', async ({browser}) => {
   const seats = await lobby(browser);
   const [host] = seats;
   const roomCode = await host.page.locator('.room-code-value').innerText();
@@ -15,10 +15,12 @@ test('the first listed player proposes, then a rejection advances one seat', asy
     return room.players.map(p=>p.name);
   }, roomCode);
   expect(order[1]).toBe(host.name);
-  const first = seats.find(s=>s.name===order[0]);
   await host.page.getByTestId('start-game-btn').click();
   await host.page.getByText('Begin the Night').click();
-  await host.page.getByText('Begin the Day').click();
+  await skipNightCeremony(host.page);
+  const drawn = await host.page.locator('p').filter({hasText:'Leader:'}).locator('strong').innerText();
+  const first = seats.find(s=>s.name===drawn);
+  const next = order[(order.indexOf(drawn) + 1) % order.length];
   const leader = page => page.locator('p').filter({hasText:'Leader:'}).locator('strong');
   const getViews = () => Promise.all(seats.map(async s => ({
     name:s.name, leader:await leader(s.page).innerText(),
@@ -33,7 +35,8 @@ test('the first listed player proposes, then a rejection advances one seat', asy
   save();
   const expected = name => seats.map(s=>({name:s.name,leader:name,canPropose:s.name===name}));
   expect(views).toEqual(expected(first.name));
-  const phase = await host.page.evaluate(async ({roomCode,team})=>{
+  const other = seats.find(s=>s.name!==drawn);
+  const phase = await other.page.evaluate(async ({roomCode,team})=>{
     const {default:socket} = await import('/src/socket.js');
     socket.emit('propose_team',{roomCode,team});
     return (await socket.timeout(3000).emitWithAck('sync_room',{roomCode})).room.phase;
@@ -42,8 +45,8 @@ test('the first listed player proposes, then a rejection advances one seat', asy
   for (const name of order.slice(0,2)) await first.page.locator('.player-card-name').filter({hasText:name}).click();
   await first.page.getByText(/Send Proposal/).click();
   await Promise.all(seats.map(s=>s.page.getByAltText('Reject',{exact:true}).click()));
-  await expect(leader(host.page)).toHaveText(order[1]);
+  await expect(leader(host.page)).toHaveText(next);
   result.afterRejection = await getViews();
-  expect(result.afterRejection).toEqual(expected(order[1]));
+  expect(result.afterRejection).toEqual(expected(next));
   save();
 });

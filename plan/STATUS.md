@@ -1,6 +1,20 @@
 # 项目状态
 
-## 生产
+## 线下圆桌本地验收
+
+任务分支 codex/feature-table-experience，基于 Sprint 5 提交和恢复的 Sprint 6 工作快照。七项修复已通过项目负责人验收，微信真机验收待执行。详见[产品规格](TABLE_EXPERIENCE.md)、[交互预览](design/table-experience.html)、[实现审计](TABLE_EXPERIENCE_QA.md)及[工单总表](BUGS.md)。
+
+本轮服务端 71/71、前端 29/29、生产构建通过。Chrome 44/44、模拟 iPhone WebKit 25/25、独立进程重启 1/1。详见[测试记录](../artifacts/table-regression.txt)和[修复前后截图](../artifacts/table-comparison.html)。GitHub Actions 已配置，待推送后运行。
+
+## Sprint 6 本地基线
+
+`codex/feature-sprint-6` 在独立工作树开发，基于已推送的 Sprint 5。大厅保留房主直接选 Optional Roles，每局从真人座位抽首位队长并按名单轮换。房主开始夜晚后尝试直接播放语音，正常结束自动进入白天。对局记录显示在原 Info Panel，Role 标签需要主动翻牌，任务和投票结算随下一阶段展示。
+
+同一邀请链接可用于下一局。保留座次、有效配置和离线座位。缺人或配置不适配时回原大厅，房主可等玩家归座或清理离线座。浏览器内优先尝试凭证恢复，跨浏览器需房主核对玩家设备上的六位数。机器人替补依旧由房主在练习模式确认。
+
+此基线已纳入线下圆桌版本。微信内置浏览器及真实手机上的来电、锁屏和音频路由仍需真机验证。
+
+## 上一版生产记录
 
 Sprint 4 已在 codex/fix-sprint-4 提交并推送 86b6bfe。Fly 应用 avalon-app 单机 sjc 版本 19，镜像 deployment-01MA8FSEZ208YFKEA10HFYFWC1，上一版 deployment-01KK324NN4EDM6JEHD0TS3D5WJ。首页、健康检查、Socket.IO 握手、临时建房、加入和凭证重连均成功。未设置 DEV_PASSKEY，管理员功能关闭。main 未合并。生产仍使用内存房间。
 
@@ -22,6 +36,6 @@ AV-021 至 AV-023 在本地等待验收。终局玩家可直接新建或加入�
 
 [AV-024](issues/AV-024.md) 取代 AV-021 的单人创建行为。终局房主点击 Create new room，在线真人沿用连接进入新大厅。玩家选择 Join another room 可提前离桌。五人测试 [Chrome](../artifacts/qa-05-rematch.txt) 和 [WebKit](../artifacts/qa-05-rematch-webkit.txt) 各 3/3，Jest 70/70、Vitest 29/29、前端生产构建通过。
 
-## 下一步
+## 第五轮发布前记录
 
 真机验收 iOS 和 Android 的来电、应用切换、锁屏、音频路由及网络切换。未实测四小时等待、磁盘损坏或多机接管。后续发布前先确认生产无进行中对局，再准备同区域独占持久卷。线上旧版本的内存房间无法在首次迁移时自动导入。

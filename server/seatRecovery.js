@@ -28,11 +28,11 @@ function request(socket, room, player, attach) {
 }
 
 function approve(room, hostId, name, code) {
-  if (!room || room.host !== hostId || room.phase === 'game_over') return 'Only the current host can restore a seat.';
+  if (!room || room.host !== hostId) return 'Only the current host can restore a seat.';
   const pending = requests.get(code);
   if (!pending || pending.room !== room || pending.player.name !== name ||
       !room.players.includes(pending.player) || pending.player.id !== pending.id ||
-      pending.player.connected !== false || pending.player.isBot ||
+      pending.player.connected !== false || pending.player.isBot || pending.player.departed ||
       !pending.socket.connected || pending.expires <= Date.now()) {
     return 'Check the player and code. A code lasts two minutes.';
   }

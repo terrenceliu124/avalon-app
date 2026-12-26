@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
+import { writeFileSync } from 'node:fs';
 
-import { lobby } from './lobby.js';
+import { lobby, skipNightCeremony, proposalLeader, playSuccessCard } from './lobby.js';
 
 function checkRooms(seats) {
   for (const { name, events } of seats) {
@@ -23,12 +24,12 @@ function checkRooms(seats) {
 }
 
 test('five players keep private roles across reload, quests and final reveal',
-  async ({ browser }) => playGame(browser));
+  async ({ browser, browserName }) => playGame(browser, browserName));
 
 test('proposal and assassination recover from a dropped first submission',
-  async ({ browser }) => playGame(browser, true));
+  async ({ browser, browserName }) => playGame(browser, browserName, true));
 
-async function playGame(browser, simulateLoss = false) {
+async function playGame(browser, browserName, simulateLoss = false) {
   const lost = new Set();
   const seats = await lobby(browser, simulateLoss ? {
     intercept: page => page.routeWebSocket('**/socket.io/**', ws => {
@@ -76,14 +77,15 @@ async function playGame(browser, simulateLoss = false) {
   expect(byRole('LoyalServant').identity.nightVision.sees).toEqual([]);
   expect(percival.identity.nightVision.sees).toEqual(expect.arrayContaining(
     [merlin, morgana].map(s => ({ name: s.name, label: 'Merlin or Morgana' }))));
+  const beforeReload = percival.events.length;
   await percival.page.reload();
   await expect(percival.page.getByText('Tap to reveal')).toBeVisible();
-  await expect.poll(() => percival.events.filter(e => e.event === 'role_assigned').length).toBe(2);
-  expect(percival.events.find(e => e.event === 'rejoined').player.role).toBe('Percival');
-  expect(percival.events.filter(e => e.event === 'role_assigned').at(-1).nightVision)
+  const afterReload = event => percival.events.slice(beforeReload).find(entry => entry.event === event);
+  await expect.poll(() => afterReload('rejoined')?.player.role).toBe('Percival');
+  await expect.poll(() => afterReload('role_assigned')?.nightVision)
     .toEqual(percival.identity.nightVision);
   await host.page.getByText('Begin the Night').click();
-  await host.page.getByText('Begin the Day').click();
+  await skipNightCeremony(host.page);
   for (const size of [2, 3, 2]) {
     await all(s => expect(s.page.getByText('Quest Proposal')).toBeVisible());
     const leaderName = await host.page.locator('p').filter({ hasText: 'Leader:' }).locator('strong').innerText();
@@ -98,9 +100,34 @@ async function playGame(browser, simulateLoss = false) {
       await propose.click();
     }
     await all(s => s.page.getByAltText('Approve', { exact: true }).click());
-    await Promise.all(party.map(s => s.page.getByAltText('Success', { exact: true }).click()));
+    await Promise.all(party.map(({ page }) => playSuccessCard(page)));
   }
-  await expect(assassin.page.locator('.player-card-name')).toHaveCount(3);
+  const assassination = page => page.getByRole('heading', { name: 'Assassination', exact: true });
+  const openAction = page => page.getByRole('button', { name: 'View private action', exact: true });
+  const targets = page => page.locator('.player-card-name');
+  await all(({ page }) => expect(assassination(page)).toBeVisible());
+  const initial = await all(async ({ page }) => ({
+    privateActionAvailable: await openAction(page).isVisible(),
+    targetCount: await targets(page).count(),
+  }));
+  const stage = process.env.SECRET_ACTIONS_EVIDENCE;
+  if (['before', 'after'].includes(stage) && !simulateLoss) {
+    const prefix = `../artifacts/AV-030/${stage}-${browserName}-assassination`;
+    await Promise.all([[assassin.page, 'assassin'], [merlin.page, 'guest']].map(([page, suffix]) =>
+      page.screenshot({ path: `${prefix}-${suffix}.png`, animations: 'disabled', scale: 'css' })));
+    writeFileSync(`${prefix}.json`, JSON.stringify({ browserName, viewport: assassin.page.viewportSize(), initial }, null, 2) + '\n');
+  }
+  expect(initial).toEqual(seats.map(() => ({ privateActionAvailable: true, targetCount: 0 })));
+  await all(({ page }) => openAction(page).click());
+  for (const { page } of seats.filter(seat => seat !== assassin)) await expect(targets(page)).toHaveCount(0);
+  await expect(targets(assassin.page)).toHaveCount(3);
+  await assassin.page.evaluate(() => {
+    window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+  });
+  await expect(targets(assassin.page)).toHaveCount(0);
+  await openAction(assassin.page).click();
+  await expect(targets(assassin.page)).toHaveCount(3);
   await expect(assassin.page.locator('.player-card-name').filter({hasText:morgana.name})).toHaveCount(0);
   const code = host.events.find(e => e.room).room.code;
   expect(await merlin.page.evaluate(async roomCode => {
@@ -124,6 +151,10 @@ async function playGame(browser, simulateLoss = false) {
   }
   await all(async s => {
     await expect(s.page.getByText('Darkness Triumphs!')).toBeVisible();
+    await expect(s.page.locator('.player-list .badge')).toHaveCount(0);
+    await expect(s.page.getByText('The Assassin struck:', { exact: false })).toHaveCount(0);
+    await s.page.getByRole('button', { name: 'Reveal roles' }).click();
+    await expect(s.page.getByText('The Assassin struck:', { exact: false })).toContainText(merlin.name);
     await expect(s.page.locator('.player-list .badge')).toHaveCount(5);
     for (const other of seats) {
       const row = s.page.locator('.player-list li').filter({ hasText: other.name });
@@ -138,31 +169,33 @@ async function playGame(browser, simulateLoss = false) {
 test('submitted vote and quest card stay private and locked across host reloads', async ({ browser }) => {
   const seats = await lobby(browser);
   const [host, partner, observer] = seats;
+  await host.page.getByText('Game Options', { exact:true }).click();
   const toggle = host.page.getByRole('checkbox', { name: /Reveal vote history/ });
   await toggle.click();
   await expect(toggle).not.toBeChecked();
   await host.page.getByTestId('start-game-btn').click();
   await host.page.getByText('Begin the Night').click();
-  await host.page.getByText('Begin the Day').click();
+  await skipNightCeremony(host.page);
+  const leader = await proposalLeader(seats);
   for (const s of [host, partner]) {
-    await host.page.locator('.player-card-name').filter({ hasText: s.name }).click();
+    await leader.locator('.player-card-name').filter({ hasText: s.name }).click();
   }
-  await host.page.getByText('Send Proposal', { exact: false }).click();
+  await leader.getByText('Send Proposal', { exact: false }).click();
   await host.page.getByAltText('Reject', { exact: true }).click();
   await expect.poll(() => observer.events.some(e => e.event === 'vote_update' && e.voteCount === 1)).toBe(true);
   await host.page.reload();
   await expect(host.page.getByText(/Your vote is cast/)).toBeVisible();
   await expect(host.page.getByAltText('Approve', { exact: true })).toHaveCount(0);
   await Promise.all(seats.slice(1).map(s => s.page.getByAltText('Approve', { exact: true }).click()));
-  await host.page.getByAltText('Success', { exact: true }).click();
+  await playSuccessCard(host.page);
   await expect.poll(() => observer.events.some(e => e.event === 'quest_update' && e.cardCount === 1)).toBe(true);
   await host.page.reload();
   await expect(host.page.getByText(/Your card is played/)).toBeVisible();
   await expect(host.page.getByAltText('Success', { exact: true })).toHaveCount(0);
-  await partner.page.getByAltText('Success', { exact: true }).click();
+  await playSuccessCard(partner.page);
   for (const s of seats) {
     await expect(s.page.getByText('Quest Proposal')).toBeVisible();
-    expect(s.events.find(e => e.event === 'vote_result').votes).toEqual({ Ada:false, Ben:true, Cam:true, Dan:true, Eve:true });
+    expect(s.events.find(e => e.event === 'vote_result')).not.toHaveProperty('votes');
     expect(s.events.find(e => e.event === 'quest_result').fails).toBe(0);
   }
   checkRooms(seats);

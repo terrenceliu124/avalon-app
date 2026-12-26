@@ -36,3 +36,30 @@ export async function lobby(browser, options = {}) {
   const seats = [host, ...await Promise.all(names.slice(1).map(n => seat(browser, n, code, options)))];
   return seats;
 }
+
+export async function skipNightCeremony(page) {
+  const pause = page.getByRole('button', { name: 'Pause', exact: true });
+  const resume = page.getByRole('button', { name: 'Resume ceremony', exact: true });
+  const day = page.getByRole('button', { name: 'Begin the Day', exact: true });
+  await pause.or(resume).first().waitFor();
+  if (await pause.isVisible()) await pause.click();
+  await day.click();
+}
+
+export async function beginNightCeremony(page) {
+  await page.getByRole('button', { name: 'Pause', exact: true }).waitFor();
+}
+
+export async function proposalLeader(seats) {
+  const name = await seats[0].page.locator('p').filter({hasText:'Leader:'}).locator('strong').innerText();
+  return seats.find(seat => seat.name === name).page;
+}
+
+export async function revealQuestCards(page) {
+  await page.getByRole('button', { name: 'Reveal cards', exact: true }).click();
+}
+
+export async function playSuccessCard(page) {
+  await revealQuestCards(page);
+  await page.getByAltText('Success', { exact: true }).click();
+}

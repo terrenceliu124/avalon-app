@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { lobby } from './lobby.js';
+import { lobby, skipNightCeremony, proposalLeader } from './lobby.js';
 
 // Take two transports down while the other three browser sessions stay connected.
 test('host and voter reconnect together mid-vote without losing their seats or votes', async ({ browser }) => {
@@ -16,11 +16,12 @@ test('host and voter reconnect together mid-vote without losing their seats or v
   await host.page.getByTestId('start-game-btn').click();
   await all(s => expect(s.page.getByText('Tap to reveal')).toBeVisible());
   await host.page.getByText('Begin the Night').click();
-  await host.page.getByText('Begin the Day').click();
+  await skipNightCeremony(host.page);
+  const leader = await proposalLeader(seats);
   for (const s of returning) {
-    await host.page.locator('.player-card-name').filter({ hasText: s.name }).click();
+    await leader.locator('.player-card-name').filter({ hasText: s.name }).click();
   }
-  await host.page.getByText('Send Proposal', { exact: false }).click();
+  await leader.getByText('Send Proposal', { exact: false }).click();
   await voter.page.getByAltText('Reject', { exact: true }).click();
   await expect(observer.page.getByText('1 of 5 have voted')).toBeVisible();
 

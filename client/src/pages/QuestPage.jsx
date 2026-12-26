@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import PhaseResult from '../components/PhaseResult';
+import React, { useCallback, useState } from 'react';
 import { useConcealOnHide } from '../components/useConcealOnHide';
 import { useSubmission } from '../components/useSubmission';
 import { useGame } from '../context/GameContext';
@@ -8,7 +9,7 @@ import { PAGE_BACKGROUND, cardTexturedStyle } from '../assets';
 
 export default function QuestPage() {
   const { state } = useGame();
-  const { room, player, questProgress, questResult } = state;
+  const { room, player, questProgress } = state;
   const { send, pending: pendingCard, confirmed, warning } = useSubmission('submit_quest_card', 'card');
 
   const team = room.proposedTeam || [];
@@ -29,8 +30,9 @@ export default function QuestPage() {
 
   const isEvil = player?.team === 'evil';
 
-  const [covered, setCovered] = useState(() => document.hidden);
-  useConcealOnHide(() => setCovered(true));
+  const [covered, setCovered] = useState(true);
+  const coverCards = useCallback(() => setCovered(true), []);
+  useConcealOnHide(coverCards);
   const handleCard = send;
 
   const bgStyle = PAGE_BACKGROUND ? { backgroundImage: `url(${PAGE_BACKGROUND})` } : undefined;
@@ -40,6 +42,7 @@ export default function QuestPage() {
       <MissionHeader room={room} />
 
       <div className="card" style={cardTexturedStyle}>
+        <PhaseResult room={room} />
         <div className="progress-bar">
           <div className="progress-fill" style={{ width: `${pct}%` }} />
         </div>
@@ -101,6 +104,7 @@ export default function QuestPage() {
                   Your card is final once played
                 </p>
               )}
+              <button type="button" className="btn btn-ghost" onClick={coverCards}>Cover cards</button>
             </>
           )
         ) : (
@@ -108,27 +112,6 @@ export default function QuestPage() {
         )}
       </div>
 
-      {questResult && (
-        <div className="overlay">
-          <div className={`overlay-card${!questResult.questFailed ? ' overlay-card--success' : ' overlay-card--failed'}`}>
-            <div className="overlay-result-glyph" style={{ color: questResult.questFailed ? '#d04848' : '#4a8ecf' }}>
-              {questResult.questFailed ? '✕' : '✓'}
-            </div>
-            <div
-              className="overlay-title"
-              style={{ color: questResult.questFailed ? '#d04848' : '#4a8ecf' }}
-            >
-              Quest {questResult.questFailed ? 'Failed!' : 'Succeeded!'}
-            </div>
-            {questResult.fails > 0 && (
-              <p style={{ color: '#d04848', margin: '8px 0' }}>
-                {questResult.fails} fail card{questResult.fails > 1 ? 's' : ''} revealed
-              </p>
-            )}
-            <p style={{ color: '#888', fontSize: '0.85rem', marginTop: 8 }}>Proceeding…</p>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

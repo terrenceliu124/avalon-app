@@ -45,8 +45,7 @@ export function saveSeat({ room, player, rejoinToken, resumeToken, expiresAt }) 
     sessionStorage.setItem(current, JSON.stringify({ ...identity, rejoinToken, backup: resumeToken }));
   } catch { return false; }
   try {
-    if (room.phase !== 'game_over') localStorage.setItem(key(identity), JSON.stringify(backup));
-    else localStorage.removeItem(key(identity));
+    localStorage.setItem(key(identity), JSON.stringify(backup));
   } catch {}
   return true;
 }

@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { lobby } from './lobby.js';
+import { lobby, skipNightCeremony, proposalLeader, playSuccessCard } from './lobby.js';
 
 test('five seats retain identities and sealed submissions across crashes and closed tabs', async ({ browser }) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'avalon-restart-'));
@@ -31,15 +31,18 @@ test('five seats retain identities and sealed submissions across crashes and clo
     const seats = await lobby({newPage: async () => (await browser.newContext()).newPage()});
     const [host, partner, observer] = seats;
     const click = (s, name) => s.page.getByAltText(name, {exact:true}).click();
+    await host.page.getByText('Game Options', { exact:true }).click();
     await host.page.getByRole('checkbox', {name:/Reveal vote history/}).click();
     await host.page.getByTestId('start-game-btn').click();
     await host.page.getByText('Begin the Night').click();
-    await host.page.getByText('Begin the Day').click();
-    for (const s of [host, partner]) await host.page.locator('.player-card-name').filter({hasText:s.name}).click();
-    await host.page.getByText('Send Proposal', {exact:false}).click();
+    await skipNightCeremony(host.page);
+    const leader = await proposalLeader(seats);
+    for (const s of [host, partner]) await leader.locator('.player-card-name').filter({hasText:s.name}).click();
+    await leader.getByText('Send Proposal', {exact:false}).click();
     await click(host, 'Reject');
     await expect.poll(() => observer.events.some(e => e.event === 'vote_update' && e.voteCount === 1)).toBe(true);
     const identities = seats.map(s => s.events.find(e => e.event === 'role_assigned').player.role);
+    const firstLeader = host.events.find(e => e.room?.phase === 'team_proposal').room.leaderIndex;
     const result = { voteRestart: 0, questRestart: null, nextProposal: false };
     async function crash(key) {
       const logs = seats.map(s => s.events.length);
@@ -58,15 +61,15 @@ test('five seats retain identities and sealed submissions across crashes and clo
     await expect(host.page.getByText(/Your vote is cast/)).toBeVisible();
     await expect(host.page.getByAltText('Approve', {exact:true})).toHaveCount(0);
     await Promise.all(seats.slice(1).map(s => click(s,'Approve')));
-    await click(host, 'Success');
+    await playSuccessCard(host.page);
     await expect.poll(() => observer.events.some(e => e.event === 'quest_update' && e.cardCount === 1)).toBe(true);
     await crash('questRestart');
     await expect(host.page.getByText(/Your card is played/)).toBeVisible();
     await expect(host.page.getByAltText('Success', {exact:true})).toHaveCount(0);
-    await click(partner, 'Success');
+    await playSuccessCard(partner.page);
     for (const s of seats) {
       await expect(s.page.getByText('Quest Proposal')).toBeVisible();
-      expect(s.events.find(e => e.event === 'vote_result').votes).toEqual({ Ada:false, Ben:true, Cam:true, Dan:true, Eve:true });
+      expect(s.events.find(e => e.event === 'vote_result')).not.toHaveProperty('votes');
       expect(s.events.find(e => e.event === 'quest_result').fails).toBe(0);
       for (const {room} of s.events) {
         if (!room) continue;
@@ -96,7 +99,7 @@ test('five seats retain identities and sealed submissions across crashes and clo
       expect(snapshot.player.role).toBe(identities[i]);
       expect(snapshot.player.name).toBe(seats[i].name);
       expect(snapshot.room.missionResults).toEqual(['success']);
-      expect(snapshot.room.leaderIndex).toBe(1);
+      expect(snapshot.room.leaderIndex).toBe((firstLeader + 1) % seats.length);
       expect(snapshot.room.history[0]).not.toHaveProperty('votes');
     }));
     result.closedTabsRestored = contexts.length;

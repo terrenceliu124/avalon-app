@@ -1,0 +1,14 @@
+{
+  "browserName": "webkit",
+  "viewport": {
+    "width": 390,
+    "height": 664
+  },
+  "visibleRolesBySeat": [
+    0,
+    0,
+    0,
+    0,
+    0
+  ]
+}

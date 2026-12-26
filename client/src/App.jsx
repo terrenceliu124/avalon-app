@@ -43,7 +43,7 @@ export default function App() {
   return (
     <>
       {page}
-      {!state.reconnecting && <InfoPanel key={room?.code} />}
+      {!state.reconnecting && <InfoPanel key={room ? room.code + ":" + (room.gameNumber ?? 0) : "home"} />}
     </>
   );
 }

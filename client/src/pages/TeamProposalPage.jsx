@@ -1,3 +1,4 @@
+import PhaseResult from '../components/PhaseResult';
 import React, { useState } from 'react';
 import { useSubmission } from '../components/useSubmission';
 import { useGame } from '../context/GameContext';
@@ -14,6 +15,10 @@ export default function TeamProposalPage() {
   const leader = room.players[room.leaderIndex];
   const isLeader = leader?.name === player?.name;
   const required = getRequiredPlayers(room.players.length, room.currentMission);
+  const speakingOrder = [
+    ...room.players.slice(room.leaderIndex),
+    ...room.players.slice(0, room.leaderIndex),
+  ].filter(seat => !seat.isBot);
 
   const [selected, setSelected] = useState([]);
 
@@ -34,6 +39,7 @@ export default function TeamProposalPage() {
       <MissionHeader room={room} />
 
       <div className="card" style={cardTexturedStyle}>
+        <PhaseResult room={room} />
         <h2>Quest Proposal</h2>
         <p style={{ marginBottom: 12 }}>
           Leader: <strong style={{ color: '#e2b96f' }}>{leader?.name}</strong>
@@ -71,6 +77,13 @@ export default function TeamProposalPage() {
             )}
           </>
         )}
+
+        <section className="speaking-order" aria-labelledby="speaking-order-heading">
+          <h3 id="speaking-order-heading">Speaking order</h3>
+          <ol>
+            {speakingOrder.map(seat => <li key={seat.name}>{seat.name}</li>)}
+          </ol>
+        </section>
       </div>
     </div>
   );

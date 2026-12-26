@@ -1,4 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import PhaseResult from '../components/PhaseResult';
+import React, { useCallback, useEffect, useState } from 'react';
+import { useConcealOnHide } from '../components/useConcealOnHide';
 import { useSubmission } from '../components/useSubmission';
 import { useGame } from '../context/GameContext';
 import MissionTrack from '../components/MissionTrack';
@@ -11,12 +13,19 @@ export default function AssassinationPage() {
   const { send, pending: submitted, warning } = useSubmission('assassinate', 'targetName');
 
   const isAssassin = player?.role === 'Assassin';
+  const [revealed, setRevealed] = useState(false);
   const [target, setTarget] = useState('');
+  const [eligible, setEligible] = useState([]);
+  const coverAction = useCallback(() => {
+    setRevealed(false);
+    setTarget('');
+    setEligible([]);
+  }, []);
+  useConcealOnHide(coverAction);
 
   // Only the Assassin may request the eligible names after three successes.
-  const [eligible, setEligible] = useState([]);
   useEffect(() => {
-    if (!isAssassin) return;
+    if (!revealed || !isAssassin) return;
     let active = true;
     function load() {
       socket.timeout(4000).emit('assassin_targets', { roomCode: room.code }, (error, names) => {
@@ -27,7 +36,7 @@ export default function AssassinationPage() {
     }
     load();
     return () => { active = false; };
-  }, [isAssassin, room.code, socket]);
+  }, [revealed, isAssassin, room.code, socket]);
   const candidates = room.players.filter(p => eligible.includes(p.name));
 
   function handleAssassinate() {
@@ -39,6 +48,7 @@ export default function AssassinationPage() {
   return (
     <div className="page page--assassination" style={bgStyle}>
       <div className="card" style={cardTexturedStyle}>
+        <PhaseResult room={room} />
         <h2>Assassination</h2>
         <img
           src="/assets/backgrounds/Assassination.png"
@@ -49,7 +59,9 @@ export default function AssassinationPage() {
           Three quests have fallen to the forces of good. The Assassin rises — one final chance to unmask and strike down Merlin.
         </p>
 
-        {isAssassin ? (
+        {!revealed ? (
+          <button type="button" className="btn btn-primary" onClick={() => setRevealed(true)}>View private action</button>
+        ) : isAssassin ? (
           <>
             <h3>Name your target:</h3>
             <div className="player-grid" style={{ marginBottom: 12 }}>
@@ -76,6 +88,7 @@ export default function AssassinationPage() {
             The Assassin deliberates. All fates hang in the balance…
           </p>
         )}
+        {revealed && <button type="button" className="btn btn-ghost" onClick={coverAction}>Cover action</button>}
       </div>
     </div>
   );
