@@ -1,0 +1,9 @@
+{
+  "create": true,
+  "join": true,
+  "newCode": true,
+  "oldRoomStillFinished": true,
+  "restoredHost": true,
+  "players": 2,
+  "sameTabs": true
+}

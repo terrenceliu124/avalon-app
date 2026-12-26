@@ -11,7 +11,7 @@
 
 - [x] Create a room — generates a unique 4-letter room code
 - [x] Join a room by code — validates code exists and name is not taken
-- [x] Rejoin a room after page refresh — server reconciles socket ID by player name
+- [x] Restore the seat on refresh using the current private credential for that player and room
 - [x] Session persistence via `sessionStorage` — stores `{ playerName, roomCode, avatar }`
 - [x] Reconnecting screen on return — shown when saved session detected but socket not yet confirmed
 - [x] Host transfer — host can pass host role to any non-bot human player mid-game (`transfer_host` event)
@@ -176,9 +176,9 @@
 
 ## 14. Dev Mode
 
-- [x] Dev mode toggle button on HomePage (hidden in production unless toggled)
+- [x] Open Dev Mode from Game Info → Room and verify the server passkey
 - [x] Passkey authentication required to enable server-side dev features (`verify_dev_passkey` event)
-- [x] Passkey configurable via `DEV_PASSKEY` environment variable (default: `'avalon-dev'`)
+- [x] Admin and developer features disabled when server DEV_PASSKEY is missing or blank
 - [x] Forced role assignment — dev-authed host can specify exact roles for start_game
 - [x] Force advance — host can jump to any phase via `force_advance` event (dev-authed only)
 - [x] Add 1 Bot button (dev mode only) — adds a single bot beyond normal fill-to-5 logic
@@ -190,13 +190,13 @@
 
 ## 15. Session Persistence & Rejoin
 
-- [x] `sessionStorage` key `avalon_player` stores `{ playerName, roomCode }` for rejoin
-- [x] `localStorage` key `avalon_player` stores `{ playerName, roomCode, avatar }` for pre-fill on next visit
+- [x] The tab stores a per-seat rejoinToken with the player name and room code in sessionStorage
+- [x] Replace the credential after each successful rejoin
 - [x] On connect, `GameContext` emits `rejoin_room` if saved session found
 - [x] Reconnecting screen shown while rejoin is in-flight
 - [x] Server reconciles socket ID on `rejoin_room` — restores player to room at current phase
 - [x] `ROOM_JOINED` reducer clears `reconnecting` flag
-- [x] `safeLSGet(key)` wrapper handles missing localStorage in test/SSR environments
+- [x] Clear the saved seat on invalid credentials or session replacement
 
 ---
 
@@ -273,7 +273,7 @@
 - [ ] Auto-join via share URL (skip manual room code entry)
 - [ ] Spectator mode — join a room without taking a player slot
 - [ ] Room expiry / cleanup — remove inactive rooms after a timeout
-- [ ] Rejoin after host disconnects — reassign host automatically
+- [x] Rejoin after host disconnects — reassign host automatically after the in-game grace period
 - [ ] Player kick — host can remove a disruptive player
 - [ ] Configurable bot behavior — evil bots play fail cards on quest
 - [ ] Sound effects for vote/quest overlays

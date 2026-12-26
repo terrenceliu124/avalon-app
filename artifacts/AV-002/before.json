@@ -1,0 +1,9 @@
+{
+  "reconnect": true,
+  "reload": true,
+  "missing": "rejoined",
+  "invalid": "rejoined",
+  "expired": "rejoined",
+  "duplicate": "rejoined",
+  "originalHostAdvanced": false
+}

@@ -53,6 +53,7 @@ function joinRoom(roomCode, playerName, socketId) {
 
   const player = makePlayer(socketId, playerName, false);
   room.players.push(player);
+  delete room.emptyAt;
   return { room, player };
 }
 
@@ -100,13 +101,15 @@ function deleteRoom(roomCode) {
   rooms.delete(roomCode);
 }
 
-function cleanupExpiredRooms(ttlMs) {
+function cleanupExpiredRooms(ttlMs, gameTtlMs = 4 * 60 * 60 * 1000) {
   const now = Date.now();
   let count = 0;
   for (const [code, room] of rooms) {
-    if (room.gameOverAt && now - room.gameOverAt > ttlMs) {
-      rooms.delete(code); count++;
-    } else if (room.emptyAt && now - room.emptyAt > ttlMs) {
+    // A table may take a break at the results screen or in the next lobby.
+    const inactiveSince = room.emptyAt;
+    const isNewLobby = room.phase === 'lobby' && !room.gameNumber;
+    const ttl = isNewLobby ? ttlMs : gameTtlMs;
+    if (inactiveSince != null && now - inactiveSince >= ttl) {
       rooms.delete(code); count++;
     }
   }

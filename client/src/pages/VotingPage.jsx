@@ -1,17 +1,17 @@
-import React, { useState } from 'react';
+import React from 'react';
+import { useSubmission } from '../components/useSubmission';
 import { useGame } from '../context/GameContext';
 import MissionHeader from '../components/MissionHeader';
 import TokenButton from '../components/TokenButton';
 import { PAGE_BACKGROUND, cardTexturedStyle } from '../assets';
-import { getRequiredPlayers } from '../gameUtils';
 
 export default function VotingPage() {
-  const { socket, state } = useGame();
-  const { room, player, roomCode, voteProgress, voteResult } = state;
+  const { state } = useGame();
+  const { room, player, voteProgress } = state;
+  const { send, pending: pendingVote, confirmed, warning } = useSubmission('submit_vote', 'vote');
 
-  const hasVoted = room.votes && player && room.votes[player.name] !== undefined;
+  const hasVoted = confirmed || room.votes && player && room.votes[player.name] !== undefined;
   const team = room.proposedTeam || [];
-  const [pendingVote, setPendingVote] = useState(null);
 
   const totalPlayers = room.players.length;
   const voteCount = voteProgress?.voteCount ?? Object.keys(room.votes || {}).length;
@@ -22,11 +22,7 @@ export default function VotingPage() {
         .filter(p => !p.isBot && (!room.votes || room.votes[p.name] === undefined))
         .map(p => ({ name: p.name, connected: p.connected !== false }));
 
-  function handleVote(approve) {
-    if (pendingVote !== null) return;
-    setPendingVote(approve);
-    socket.emit('submit_vote', { roomCode, vote: approve });
-  }
+  const handleVote = send;
 
   const bgStyle = PAGE_BACKGROUND ? { backgroundImage: `url(${PAGE_BACKGROUND})` } : undefined;
 
@@ -66,6 +62,7 @@ export default function VotingPage() {
           <p style={{ fontSize: '0.8rem', color: '#888', marginBottom: 12 }}>2 fail cards required to fail this quest</p>
         )}
 
+        {warning && <p role="alert">{warning}</p>}
         {hasVoted ? (
           <p className="waiting">Your vote is cast. Awaiting the others…</p>
         ) : (
@@ -95,29 +92,6 @@ export default function VotingPage() {
         )}
       </div>
 
-      {voteResult && (
-        <div className="overlay">
-          <div className={`overlay-card${voteResult.approved ? ' overlay-card--approved' : ' overlay-card--rejected'}`}>
-            <div className="overlay-result-glyph" style={{ color: voteResult.approved ? '#4a8ecf' : '#d04848' }}>
-              {voteResult.approved ? '⚔' : '✕'}
-            </div>
-            <div className="overlay-title" style={{ color: voteResult.approved ? '#4a8ecf' : '#d04848' }}>
-              {voteResult.approved ? 'The Party Sets Forth!' : 'The Party Is Turned Back!'}
-            </div>
-            {room.showVotingHistory !== false && (
-              <ul className="sees-list" style={{ textAlign: 'left', margin: '12px 0' }}>
-                {Object.entries(voteResult.votes).map(([name, v]) => (
-                  <li key={name}>
-                    <span>{name}</span>
-                    <span style={{ color: v ? '#4a8ecf' : '#d04848' }}>{v ? 'Approve' : 'Reject'}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <p style={{ color: '#888', fontSize: '0.85rem' }}>Proceeding…</p>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

@@ -24,7 +24,7 @@ export default function App() {
   }
 
   let page;
-  if (!room) {
+  if (!room || state.reconnecting) {
     page = <HomePage />;
   } else {
     switch (room.phase) {
@@ -43,7 +43,7 @@ export default function App() {
   return (
     <>
       {page}
-      <InfoPanel />
+      {!state.reconnecting && <InfoPanel key={room ? room.code + ":" + (room.gameNumber ?? 0) : "home"} />}
     </>
   );
 }

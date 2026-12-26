@@ -1,0 +1,16 @@
+
+> avalon-client@0.1.0 test:e2e
+> playwright test nextRoom.e2e.js --trace off --reporter=list --output test-results/av24
+
+[WebServer] (node:34161) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 3 tests using 1 worker
+
+(node:34164) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/nextRoom.e2e.js:36:1 › all five connected players move together with their existing sockets and seats (4.6s)
+  ✓  2 e2e/nextRoom.e2e.js:80:1 › players who left or disconnected do not occupy seats in the next room (5.1s)
+  ✓  3 e2e/nextRoom.e2e.js:102:1 › a guest cannot split the table and the next seat can restart after the host leaves (4.1s)
+
+  3 passed (15.1s)

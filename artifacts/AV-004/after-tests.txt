@@ -1,0 +1,12 @@
+> avalon-client@0.1.0 test
+> vitest run InfoPanelScrollability
+
+
+ RUN  v2.1.9 client
+
+ ✓ src/__tests__/InfoPanelScrollability.test.js (6 tests) 1ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  13:21:14
+   Duration  607ms (transform 14ms, setup 57ms, collect 8ms, tests 1ms, environment 309ms, prepare 38ms)

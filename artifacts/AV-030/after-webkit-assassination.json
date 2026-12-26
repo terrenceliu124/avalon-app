@@ -1,0 +1,29 @@
+{
+  "browserName": "webkit",
+  "viewport": {
+    "width": 390,
+    "height": 664
+  },
+  "initial": [
+    {
+      "privateActionAvailable": true,
+      "targetCount": 0
+    },
+    {
+      "privateActionAvailable": true,
+      "targetCount": 0
+    },
+    {
+      "privateActionAvailable": true,
+      "targetCount": 0
+    },
+    {
+      "privateActionAvailable": true,
+      "targetCount": 0
+    },
+    {
+      "privateActionAvailable": true,
+      "targetCount": 0
+    }
+  ]
+}

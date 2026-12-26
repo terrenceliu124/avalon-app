@@ -106,7 +106,7 @@ function computeNightVision(player, allPlayers) {
       // Evil sees other evil except Oberon
       for (const p of allPlayers) {
         if (p.id !== player.id && p.team === 'evil' && p.role !== 'Oberon') {
-          sees.push({ name: p.name, label: p.role });
+          sees.push({ name: p.name, label: 'Evil' });
         }
       }
       break;
@@ -115,7 +115,7 @@ function computeNightVision(player, allPlayers) {
       // Mordred sees other evil except Oberon, and is NOT seen by Merlin
       for (const p of allPlayers) {
         if (p.id !== player.id && p.team === 'evil' && p.role !== 'Oberon') {
-          sees.push({ name: p.name, label: p.role });
+          sees.push({ name: p.name, label: 'Evil' });
         }
       }
       break;

@@ -1,0 +1,32 @@
+{
+  "simulatedMinutes": 6,
+  "stage": "next-lobby",
+  "status": "removed",
+  "results": [
+    {
+      "sameSeat": false,
+      "sameOrder": false,
+      "samePhase": false
+    },
+    {
+      "sameSeat": false,
+      "sameOrder": false,
+      "samePhase": false
+    },
+    {
+      "sameSeat": false,
+      "sameOrder": false,
+      "samePhase": false
+    },
+    {
+      "sameSeat": false,
+      "sameOrder": false,
+      "samePhase": false
+    },
+    {
+      "sameSeat": false,
+      "sameOrder": false,
+      "samePhase": false
+    }
+  ]
+}

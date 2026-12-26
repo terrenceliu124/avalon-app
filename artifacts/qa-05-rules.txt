@@ -1,0 +1,24 @@
+
+> avalon-client@0.1.0 test:e2e
+> playwright test rules.e2e.js absence.e2e.js --trace off --output test-results/rules --reporter=list
+
+[WebServer] (node:26669) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 5 tests using 1 worker
+
+(node:26673) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:26684) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  1 e2e/absence.e2e.js:72:1 › confirmed offline replacements preserve a reject and unblock the quest (9.6s)
+(node:26780) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  2 e2e/absence.e2e.js:116:1 › all five seats survive a six-minute break (3.2s)
+(node:26836) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  3 e2e/rules.e2e.js:42:1 › six players tie five times, rotating the leader and ending in an Evil win (40ms)
+  ✓  4 e2e/rules.e2e.js:57:28 › seven players, quest four with 1 Fail card(s) (27ms)
+  ✓  5 e2e/rules.e2e.js:57:28 › seven players, quest four with 2 Fail card(s) (24ms)
+
+  5 passed (14.6s)

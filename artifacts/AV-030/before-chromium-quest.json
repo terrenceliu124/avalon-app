@@ -1,0 +1,17 @@
+{
+  "browserName": "chromium",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "initial": [
+    {
+      "revealAvailable": false,
+      "faceCards": 2
+    },
+    {
+      "revealAvailable": false,
+      "faceCards": 1
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "simulatedMinutes": 6,
+  "stage": "next-lobby",
+  "status": "retained",
+  "results": [
+    {
+      "sameSeat": true,
+      "sameOrder": true,
+      "samePhase": true
+    },
+    {
+      "sameSeat": true,
+      "sameOrder": true,
+      "samePhase": true
+    },
+    {
+      "sameSeat": true,
+      "sameOrder": true,
+      "samePhase": true
+    },
+    {
+      "sameSeat": true,
+      "sameOrder": true,
+      "samePhase": true
+    },
+    {
+      "sameSeat": true,
+      "sameOrder": true,
+      "samePhase": true
+    }
+  ]
+}

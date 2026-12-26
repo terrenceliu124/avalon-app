@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Avalon · 线下圆桌修复对照</title>
+<style>
+body{margin:0 auto;max-width:980px;padding:24px;color:#f4eddc;background:#101913;font:16px/1.6 system-ui,sans-serif}
+h1,h2{font-family:Georgia,serif;font-weight:500}h1{font-size:clamp(30px,5vw,48px);margin:8px 0}h2{font-size:24px;margin:0}a{color:#ebc785}p{color:#c6d0c8}section{padding:26px 0;border-top:1px solid #39453a}nav{display:flex;flex-wrap:wrap;gap:12px;margin:20px 0}figure{margin:0}figcaption{margin-bottom:10px;color:#eccc98}div{display:grid;grid-template-columns:1fr 1fr;gap:16px}img{display:block;width:100%;height:auto;max-width:390px;border-radius:10px}small{font-size:14px}@media(max-width:560px){body{padding:16px}div{gap:8px}}
+</style>
+<h1>同一张圆桌</h1>
+<p>五名虚构玩家在手机尺寸下的 Chrome 实测。点击截图可以放大。发牌和首任队长每局随机，修复前后按角色与座次核对。微信真机另行验收。</p>
+<nav><a href="../plan/design/table-experience.html">交互预览</a><a href="../plan/TABLE_EXPERIENCE.md">规格</a><a href="../plan/TABLE_EXPERIENCE_QA.md">实现审计</a><a href="../plan/BUGS.md">工单</a></nav>
+<main></main>
+<script>
+const tests = [
+  ['032','查投票历史','先翻身份再打开 Game Info。原来底页仍露出身份，现在立即盖住。','-open'],
+  ['026','终局揭晓','五台手机从默认显示全桌身份改为只显示胜负。各人可自行展开。',''],
+  ['027','微信邀请','系统分享和剪贴板均不可用时，房主可以直接选择邀请链接。','-lobby'],
+  ['028','发言顺序','每个玩家能从当前队长开始，沿实际座次顺时针看到下一位发言者。',''],
+  ['029','永久离席','四票已交，最后一人离线。房主可确认结束未完成的对局，再在原大厅处理座位。',''],
+  ['030','任务牌','邪恶队员的任务牌默认盖住，主动查看后才能看到失败牌。','-quest-evil'],
+  ['030','刺杀','刺客的候选名单只在主动查看后显示。','-assassination-assassin'],
+  ['033','终局休息六分钟','五人离线后从原邀请重新打开，恢复成功人数从 0/5 增至 5/5。','-finished'],
+  ['033','下一局大厅休息六分钟','全桌离线后回到原大厅，五人座次、阶段和局号均一致。','-next-lobby'],
+];
+for (const [id,title,summary,suffix] of tests) {
+  const section = document.createElement('section');
+  section.innerHTML = '<h2>'+title+' <small><a href="../plan/issues/AV-'+id+'.md">AV-'+id+'</a></small></h2><p>'+summary+'</p><div></div>';
+  for (const [stage,label] of [['before','修复前'],['after','修复后']]) {
+    const path = 'AV-'+id+'/'+stage+'-chromium'+suffix+'.png';
+    const figure = document.createElement('figure');
+    figure.innerHTML = '<figcaption>'+label+'</figcaption><a href="'+path+'"><img loading="lazy" src="'+path+'" alt="'+title+' · '+label+'"></a>';
+    section.querySelector('div').append(figure);
+  }
+  document.querySelector('main').append(section);
+}
+</script>
+</html>

@@ -1,0 +1,33 @@
+Running 1 test using 1 worker
+
+Ada role_reveal: exposed players 5 / 5 fields: id, name, isHost, isBot, connected, role, team
+Ben role_reveal: exposed players 5 / 5 fields: id, name, isHost, isBot, connected, role, team
+Cam role_reveal: exposed players 5 / 5 fields: id, name, isHost, isBot, connected, role, team
+Dan role_reveal: exposed players 5 / 5 fields: id, name, isHost, isBot, connected, role, team
+Eve role_reveal: exposed players 5 / 5 fields: id, name, isHost, isBot, connected, role, team
+  ✘  1 e2e/multiplayer.e2e.js:59:1 › five players keep private roles across reload, quests and final reveal (2.2s)
+
+
+  1) e2e/multiplayer.e2e.js:59:1 › five players keep private roles across reload, quests and final reveal
+
+    Error: Ada / room_updated / role_reveal
+
+    expect(received).not.toContain(expected) // indexOf
+
+    Expected value: not "role"
+    Received array:     ["id", "name", "isHost", "isBot", "connected", "role", "team"]
+
+      42 |       for (const player of room.players) {
+      43 |         expect(Object.keys(player), name + ' / ' + event + ' / ' + room.phase)
+    > 44 |           .not.toContain('role');
+         |                ^
+      45 |         expect(player).not.toHaveProperty('team');
+      46 |       }
+      47 |       if (room.phase !== 'game_over') expect(room).not.toHaveProperty('revealedPlayers');
+        at checkRooms (client/e2e/multiplayer.e2e.js:44:16)
+        at client/e2e/multiplayer.e2e.js:83:3
+
+    Error Context: test-results/AV-001-before/multiplayer.e2e.js-five-pl-40d0f-oad-quests-and-final-reveal/error-context.md
+
+  1 failed
+    e2e/multiplayer.e2e.js:59:1 › five players keep private roles across reload, quests and final reveal

@@ -24,3 +24,10 @@ Thumbs.db
 
 # Vite
 *.local
+
+# Playwright
+test-results/
+playwright-report/
+
+# Private game state and seat credentials
+server/.avalon-data/

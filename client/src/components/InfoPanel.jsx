@@ -1,8 +1,12 @@
+import OfflineSeat from './OfflineSeat';
+import ReplaceOffline from './ReplaceOffline';
 import React, { useState, useRef, useEffect } from 'react';
+import { concealPrivateContent, useConcealOnHide } from './useConcealOnHide';
 import { useGame } from '../context/GameContext';
 import MissionTrack from './MissionTrack';
-import { getRoleCard } from '../assets';
+import { ROLE_CARDS, getRoleCard } from '../assets';
 import RoleCompositionSummary from './RoleCompositionSummary';
+import RoomInviteLink from './RoomInviteLink';
 
 const NIGHT_VISION_PHASES = ['team_proposal', 'voting', 'quest', 'assassination', 'game_over'];
 
@@ -147,32 +151,75 @@ function HistoryTab({ history, showVotingHistory }) {
   );
 }
 
+function EndIncompleteGame({ roomCode, gameNumber, socket }) {
+  const [confirming, setConfirming] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState(null);
+
+  function endGame() {
+    if (pending) return;
+    if (!socket.connected) {
+      setError('Reconnect before ending the game.');
+      return;
+    }
+    setError(null);
+    setPending(true);
+    socket.timeout(5000).emit('end_incomplete_game', { roomCode, gameNumber }, (timeout, reply) => {
+      setPending(false);
+      setError(timeout || !reply ? 'Check the room before trying again.' : reply.error);
+    });
+  }
+
+  return (
+    <div className="info-section">
+      {confirming ? (
+        <>
+          <p>Return everyone to this lobby without a winner? The seats and invite will stay the same.</p>
+          {error && <p role="alert">{error}</p>}
+          <button type="button" className="btn btn-danger" disabled={pending} onClick={endGame}>Confirm end game</button>
+          <button type="button" className="btn btn-ghost" disabled={pending} onClick={() => setConfirming(false)}>Cancel</button>
+        </>
+      ) : (
+        <button type="button" className="btn btn-ghost" onClick={() => {
+          setError(null);
+          setConfirming(true);
+        }}>End incomplete game</button>
+      )}
+    </div>
+  );
+}
+
 function RoomTab({ room, roomCode, isCurrentUserHost, socket, devMode, devWinner, dispatch }) {
+  const [showLogin, setShowLogin] = useState(false);
+  const [loginError, setLoginError] = useState(false);
+
+  useEffect(() => {
+    function clearLogin() {
+      setShowLogin(false);
+      setLoginError(false);
+    }
+    function onAuth({ success }) {
+      if (success) clearLogin();
+      else setLoginError(true);
+    }
+    socket.on('dev_auth_result', onAuth);
+    socket.on('disconnect', clearLogin);
+    return () => {
+      socket.off('dev_auth_result', onAuth);
+      socket.off('disconnect', clearLogin);
+    };
+  }, [socket]);
+
   const [copied, setCopied] = useState(false);
-  const [shareCopied, setShareCopied] = useState(false);
   const leader = room.players[room.leaderIndex];
+  const mayEndGame = isCurrentUserHost && !room.practice && !['lobby', 'game_over'].includes(room.phase) &&
+    room.players.some(player => !player.isBot && !player.departed && player.connected === false);
 
   function handleCopyCode() {
     navigator.clipboard?.writeText(roomCode).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     }).catch(() => window.prompt('Room code:', roomCode));
-  }
-
-  async function handleShare() {
-    const url = `${window.location.origin}?room=${roomCode}`;
-    const shareData = { title: 'Join my Avalon game', url };
-    if (navigator.share && (!navigator.canShare || navigator.canShare(shareData))) {
-      try {
-        await navigator.share(shareData);
-        return;
-      } catch (err) {
-        if (err.name === 'AbortError') return;
-      }
-    }
-    navigator.clipboard?.writeText(url)
-      .then(() => { setShareCopied(true); setTimeout(() => setShareCopied(false), 2000); })
-      .catch(() => window.prompt('Copy this link:', url));
   }
 
   return (
@@ -183,11 +230,9 @@ function RoomTab({ room, roomCode, isCurrentUserHost, socket, devMode, devWinner
         <span className="room-code-hint">{copied ? 'Copied!' : 'Tap to copy'}</span>
       </div>
       
-      <button className="btn btn-ghost" onClick={handleShare} style={{ marginTop: 8 }}>
-        {shareCopied ? 'Link Copied!' : 'Share Room Link'}
-      </button>
+      <RoomInviteLink roomCode={roomCode} />
 
-      {leader && (
+      {leader && !['lobby', 'game_over'].includes(room.phase) && (
         <div className="info-section">
           <h3 style={{ fontSize: '0.85rem', marginBottom: 4 }}>Current Quest Leader</h3>
           <p style={{ fontSize: '1rem', color: '#e2b96f', fontWeight: 700 }}>{leader.name}</p>
@@ -200,10 +245,10 @@ function RoomTab({ room, roomCode, isCurrentUserHost, socket, devMode, devWinner
       </div>
 
       <div className="info-section">
-        <h3 style={{ fontSize: '0.85rem', marginBottom: 4 }}>Players ({room.players.length})</h3>
+        <h3 style={{ fontSize: '0.85rem', marginBottom: 4 }}>Clockwise Seats ({room.players.length})</h3>
         <ul className="player-list">
           {room.players.map(p => (
-            <li key={p.id || p.name}>
+            <li key={p.id || p.name} style={{ flexWrap: 'wrap' }}>
               {p.avatar && <span className="emoji-avatar">{p.avatar}</span>}
               <span style={{ flex: 1 }}>{p.name}</span>
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
@@ -212,7 +257,8 @@ function RoomTab({ room, roomCode, isCurrentUserHost, socket, devMode, devWinner
                 )}
                 {p.isHost && <span className="badge" style={{ background: '#2a2a1a', color: '#e2b96f' }}>Host</span>}
                 {p.isBot && <span className="badge badge-bot">Bot</span>}
-                {isCurrentUserHost && !p.isBot && !p.isHost && (
+                {p === leader && !['lobby', 'game_over'].includes(room.phase) && <span className="badge">Leader</span>}
+                {isCurrentUserHost && !p.isBot && !p.isHost && p.connected !== false && (
                   <button
                     className="btn btn-ghost"
                     style={{ minHeight: 'unset', padding: '3px 10px', fontSize: '0.75rem', marginTop: 0, width: 'auto' }}
@@ -222,10 +268,18 @@ function RoomTab({ room, roomCode, isCurrentUserHost, socket, devMode, devWinner
                   </button>
                 )}
               </div>
+              {isCurrentUserHost && !p.isHost && !p.isBot && p.connected === false && room.phase !== 'game_over' &&
+                <OfflineSeat player={p} socket={socket} roomCode={roomCode} lobby={room.phase === 'lobby'} />}
+              {isCurrentUserHost && !p.isHost && !p.isBot && p.connected === false &&
+                room.practice && room.phase !== 'lobby' && room.phase !== 'game_over' && (
+                  <ReplaceOffline player={p} roomCode={roomCode} socket={socket} />
+                )}
             </li>
           ))}
         </ul>
       </div>
+
+      {mayEndGame && <EndIncompleteGame roomCode={roomCode} gameNumber={room.gameNumber} socket={socket} />}
 
       <div style={{ borderTop: '1px solid #333', marginTop: 16, paddingTop: 12,
                     display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -233,8 +287,17 @@ function RoomTab({ room, roomCode, isCurrentUserHost, socket, devMode, devWinner
         <label style={{ position: 'relative', display: 'inline-block', width: 40, height: 22, cursor: 'pointer' }}>
           <input
             type="checkbox"
-            checked={!!devMode}
-            onChange={() => dispatch({ type: 'SET_DEV_MODE', value: !devMode })}
+            aria-label="Dev Mode"
+            checked={devMode || showLogin}
+            onChange={() => {
+              if (devMode) {
+                socket.emit('logout_dev');
+                dispatch({ type: 'SET_DEV_AUTHED', value: false });
+              } else {
+                setLoginError(false);
+                setShowLogin(!showLogin);
+              }
+            }}
             style={{ opacity: 0, width: 0, height: 0, position: 'absolute' }}
           />
           <span style={{
@@ -249,6 +312,19 @@ function RoomTab({ room, roomCode, isCurrentUserHost, socket, devMode, devWinner
           }} />
         </label>
       </div>
+
+      {showLogin && !devMode && (
+        <form onSubmit={event => {
+          event.preventDefault();
+          const input = event.currentTarget.elements.passkey;
+          socket.emit('verify_dev_passkey', { passkey: input.value.trim() });
+          input.value = '';
+        }}>
+          <input type="password" name="passkey" aria-label="Developer passkey" placeholder="Enter passkey" required />
+          <button className="btn btn-primary" type="submit">Unlock Dev Mode</button>
+          {loginError && <p role="alert">Invalid passkey or developer access disabled.</p>}
+        </form>
+      )}
 
       {devMode && room.phase === 'game_over' && (
         <div style={{ marginTop: 10 }}>
@@ -292,14 +368,32 @@ const TAB_LABELS = { role: 'Role', history: 'History', room: 'Room' };
 
 export default function InfoPanel() {
   const { state, socket, dispatch } = useGame();
-  const { room, roomCode, player, nightVision, devMode, devWinner } = state;
+  const { roomCode, player, nightVision, devMode, devWinner } = state;
+  // Start grace periods when the snapshot arrives, even if the panel is closed.
+  const room = React.useMemo(() => {
+    if (!state.room) return null;
+    const now = Date.now();
+    return {
+      ...state.room,
+      players: state.room.players.map(p => p.replaceInMs == null ? p :
+        { ...p, replaceDeadline: now + p.replaceInMs }),
+    };
+  }, [state.room]);
   const isCurrentUserHost = room?.players.find(p => p.name === player?.name)?.isHost ?? false;
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
   const isLobby = room?.phase === 'lobby';
-  const [activeTab, setActiveTab] = useState('role');
+  const [activeTab, setActiveTab] = useState('history');
+  const [roleRevealed, setRoleRevealed] = useState(false);
+
+  useConcealOnHide(React.useCallback(() => {
+    setOpen(false);
+    setClosing(false);
+    setRoleRevealed(false);
+  }, []));
 
   function closePanel() {
+    setRoleRevealed(false);
     setClosing(true);
     setTimeout(() => {
       setOpen(false);
@@ -310,7 +404,14 @@ export default function InfoPanel() {
   const cardRef = useRef(null);
 
   function switchTab(tab) {
+    setRoleRevealed(false);
     setActiveTab(tab);
+  }
+
+  function openPanel() {
+    concealPrivateContent();
+    switchTab('history');
+    setOpen(true);
   }
 
   // Lock body scroll while panel is open (prevents background scroll on iOS)
@@ -328,7 +429,7 @@ export default function InfoPanel() {
 
   return (
     <>
-      <button className="info-fab" onClick={() => setOpen(true)} aria-label="Game info">
+      <button className="info-fab" onClick={openPanel} disabled={closing} aria-label="Game info">
         i
       </button>
 
@@ -365,7 +466,17 @@ export default function InfoPanel() {
                 <RoomTab room={room} roomCode={roomCode} isCurrentUserHost={isCurrentUserHost} socket={socket} devMode={devMode} devWinner={devWinner} dispatch={dispatch} />
               ) : (
                 <>
-                  {activeTab === 'role' && <RoleTab player={player} nightVision={nightVision} phase={room.phase} selectedRoles={room.selectedRoles || []} />}
+                  {activeTab === 'role' && (
+                    roleRevealed ? <>
+                      <RoleTab player={player} nightVision={nightVision} phase={room.phase} selectedRoles={room.selectedRoles || []} />
+                      <button className="btn btn-ghost" onClick={() => setRoleRevealed(false)}>Cover role</button>
+                    </> : <div className="info-tab-content info-role-covered">
+                      <button className="info-role-reveal" onClick={() => setRoleRevealed(true)} disabled={!player?.role}>
+                        <img className="role-card-img-sm" src={ROLE_CARDS.back} alt="" />
+                        <span className="flip-card-tap-hint">Tap to reveal</span>
+                      </button>
+                    </div>
+                  )}
                   {activeTab === 'history' && <HistoryTab history={room.history} showVotingHistory={room.showVotingHistory !== false} />}
                   {activeTab === 'room' && <RoomTab room={room} roomCode={roomCode} isCurrentUserHost={isCurrentUserHost} socket={socket} devMode={devMode} devWinner={devWinner} dispatch={dispatch} />}
                 </>

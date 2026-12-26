@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Avalon · 本地修复验收</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:4vw 5vw 60px;max-width:1060px;background:#f5f4ef;color:#202722;font:16px/1.65 system-ui,sans-serif}
+header,section{border-bottom:1px solid #c3ccc5;padding:24px 0}h1,h2,h3,p{margin:0 0 12px}h1{font-size:clamp(28px,5vw,48px);letter-spacing:-.04em}h2{font-size:23px}
+small,b{letter-spacing:.06em}a{color:#155747;text-underline-offset:4px}small{color:#486359}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0}
+article{padding:clamp(12px,2.5vw,26px);background:white;border-radius:12px;border-top:4px solid #b64a30}
+article+article{border-color:#137159}strong{display:block;font-size:clamp(24px,4vw,40px);color:#963415}
+article+article strong{color:#13624f}img{display:block;width:100%;max-width:320px;margin:14px auto;border-radius:8px}code{overflow-wrap:anywhere}
+@media(max-width:560px){body{font-size:14px}.pair{gap:8px}h3{font-size:14px}}
+</style>
+<header><small>AVALON　 /　 QA REVIEW　 /　 本地待验收</small>
+<h1>第一轮 · 多人对局修复验收</h1><p><a href="qa-05.html">第五轮 · 重启恢复与规则验收</a></p><p><a href="qa-04.html">第四轮 · 五人对局中断恢复</a></p><p><a href="qa-03.html">第三轮 · 五人聚会与断线恢复</a></p><p><a href="qa-02.html">第二轮 · 重连和身份验证（含上轮截图）</a></p>
+<p>后端 40 / 40　·　前端 25 / 25　·　浏览器 3 / 3　·　生产构建通过</p></header>
+<section><small>AV-001　 /　 P0　 /　 隐藏身份</small>
+<h2>发牌时，每个客户端收到了几人的隐藏字段？</h2>
+<p>相同五人 Chrome 场景，分别使用旧版 977eece 与本地修复后的服务端。五个会话的结果一致。统计仅针对公开房间消息。</p>
+<div class="pair">
+<article><h3>Before · 旧版重放</h3><strong>5 / 5 人</strong><p>每个人都收到了所有玩家的 <code>role</code> 和 <code>team</code>。测试在发牌时失败。</p><a href="AV-001/before.txt">查看五人原始记录</a></article>
+<article><h3>After · 本地修复</h3><strong>0 / 5 人</strong><p>公共玩家字段只保留标识、昵称、房主、机器人和在线状态。完整对局通过。</p><a href="AV-001/after.txt">查看五人原始记录</a></article>
+</div>
+<p>特殊视野与个人角色单独下发。派西维尔刷新、三轮任务、刺杀和终局身份核对均通过。重连凭证与管理员口令仍待处理。</p></section>
+<section><small>AV-004　 /　 P1　 /　 测试可靠性</small>
+<h2>信息面板能滚到底，旧测试却报错</h2>
+<p>375 × 667 Chrome 触控模拟。两次均滚动到 274 / 274 px，标题位置保持不变。旧日志在修复前采集，基线截图在测试文件编辑后补拍。两次均使用相同的界面代码。每次新建房间，房间号可能不同。</p>
+<div class="pair">
+<article><h3>Before · 原断言</h3><strong>5 项失败</strong><a href="AV-004/before-tests.txt">7 / 12 通过</a><a href="AV-004/before/bottom.png"><img src="AV-004/before/bottom.png" alt="修复前滚动到底"></a><a href="AV-004/before/top.png">顶部</a> · <a href="AV-004/before/history.png">切换后</a> · <a href="AV-004/before/metrics.json">测量</a></article>
+<article><h3>After · 更新断言</h3><strong>0 项失败</strong><a href="AV-004/after-tests.txt">6 / 6 通过</a><a href="AV-004/after/bottom.png"><img src="AV-004/after/bottom.png" alt="修复后滚动到底"></a><a href="AV-004/after/top.png">顶部</a> · <a href="AV-004/after/history.png">切换后</a> · <a href="AV-004/after/metrics.json">测量</a></article>
+</div>
+<p>去掉 7 条针对旧布局的断言，其中 2 条在选择器不存在时仍会通过。新增 1 条滚动区域断言及 1 个 375 × 568 浏览器触控用例，检查背景锁定、滚动、切换和关闭。尚未验证真机 Safari。</p>
+</section></html>

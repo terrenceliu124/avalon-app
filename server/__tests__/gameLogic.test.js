@@ -17,6 +17,27 @@ function makePlayers(count) {
 }
 
 describe('assignRoles', () => {
+  test('fresh deals shuffle roles independently of fixed seating', () => {
+    const players = makePlayers(5);
+    const names = players.map(p => p.name);
+    const deal = () => assignRoles(players, ['Percival', 'Morgana'], 5).players;
+    const random = jest.spyOn(Math, 'random');
+    try {
+      random.mockReturnValue(0.99);
+      const first = deal();
+      random.mockReturnValue(0);
+      const second = deal();
+      for (const seats of [first, second]) {
+        expect(seats.map(p => p.name)).toEqual(names);
+      }
+      const roles = first.map(p => p.role);
+      expect(second.map(p => p.role)).not.toEqual(roles);
+      expect(second.map(p => p.role).sort()).toEqual(roles.sort());
+    } finally {
+      random.mockRestore();
+    }
+  });
+
   test.each([5, 6, 7, 8, 9, 10])('correct good/evil counts for %d players', (count) => {
     const players = makePlayers(count);
     const { players: assigned, error } = assignRoles(players, [], count);
@@ -95,6 +116,7 @@ describe('computeNightVision', () => {
     const { sees } = computeNightVision(assassin, players);
     const names = sees.map(s => s.name);
     expect(names).toContain('Player2'); // Morgana
+    expect(sees.every(s => s.label === 'Evil')).toBe(true);
     expect(names).not.toContain('Player3'); // Oberon not visible
     expect(names).not.toContain('Player1'); // self
   });

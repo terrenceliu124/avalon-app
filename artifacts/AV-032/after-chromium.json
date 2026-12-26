@@ -1,0 +1,15 @@
+{
+  "browserName": "chromium",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "open": {
+    "roleFaceExposed": false,
+    "teamBadgeVisible": false
+  },
+  "closed": {
+    "roleFaceExposed": false,
+    "teamBadgeVisible": false
+  }
+}

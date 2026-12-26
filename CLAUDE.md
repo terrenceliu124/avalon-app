@@ -25,7 +25,7 @@ cd client && npx vitest HomePage     # Run a single test file by name pattern
 
 ### Overview
 A real-time, multi-player Avalon board game assistant. Two processes:
-- **Server** (`server/`) — stateful, in-memory room registry; all game logic lives here
+- **Server** (`server/`) — stateful room registry with single-writer snapshots in roomStore.js; all game logic lives here
 - **Client** (`client/`) — React SPA; purely a display/input layer, no game logic
 
 Communication is exclusively via **Socket.io events** (no REST except `/health`).
@@ -63,7 +63,7 @@ Phase transitions are driven by socket events from the host. After every transit
 
 **Routing:** `App.jsx` switches on `room.phase` — no router library, just a switch statement.
 
-**Persistence:** On connect, `GameContext` reads `sessionStorage` key `avalon_player` (`{ playerName, roomCode }`) and emits `rejoin_room` to recover from page refreshes.
+**Persistence:** On connect, `GameContext` reads `sessionStorage` key `avalon_player` (`{ playerName, roomCode, rejoinToken }`) and emits `rejoin_room` to recover from page refreshes. The server rotates the credential on successful rejoin. Configure DEV_PASSKEY on the server for developer tools, and authenticate again after a disconnect.
 
 **Transient state:** `voteResult`, `questResult`, `voteProgress`, and `questProgress` in context are cleared on every `ROOM_UPDATED` dispatch, so overlays and progress counters disappear automatically when the next phase starts.
 
@@ -156,10 +156,10 @@ The host's Night page runs a step-by-step voice-over ceremony. Steps are built d
 export const NIGHT_CEREMONY_CONFIG = {
   STEP_REPEAT_COUNT: 1,              // times to repeat each audio clip per step
   STEP_INTERVAL_MS: 2500,            // pause between steps (ms)
-  FALLBACK_STEP_DURATION_MS: 3000,   // auto-advance wait when audio file is missing
+  FALLBACK_STEP_DURATION_MS: 3000,   // legacy setting, no automatic skip on media failure
 };
 ```
-Missing audio files are handled gracefully — the sequencer falls back to a timer so the ceremony works with no files present.
+Missing or interrupted audio pauses the ceremony. The host can replay the current instruction or read it aloud and advance manually.
 
 **Non-host players** see only a "Eyes closed" waiting screen during the night phase — no role or vision info is shown until `team_proposal`.
 

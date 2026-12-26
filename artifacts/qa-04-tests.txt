@@ -1,0 +1,41 @@
+
+> avalon-client@0.1.0 test:e2e
+> playwright test --trace off --reporter=list
+
+[WebServer] (node:22622) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 22 tests using 1 worker
+
+(node:22624) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:22636) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   1 e2e/absence.e2e.js:72:1 › confirmed offline replacements preserve a reject and unblock the quest (9.3s)
+(node:22820) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   2 e2e/absence.e2e.js:113:1 › all five seats survive a six-minute break (3.3s)
+  ✓   3 e2e/admin.e2e.js:6:1 › admin dashboard relocks after a network interruption during a five-player session (4.6s)
+  ✓   4 e2e/auth.e2e.js:45:1 › five players: host survives reconnect and reload, unverified sessions stay out (3.8s)
+  ✓   5 e2e/auth.e2e.js:111:1 › admin requires server configuration and fresh authorization per connection (246ms)
+  ✓   6 e2e/host-audio.e2e.js:6:1 › night host handoff stops the old speaker and resumes instruction two (18.9s)
+  ✓   7 e2e/interruptions.e2e.js:32:3 › lost vote request unlocks only after checking the server (9.0s)
+  ✓   8 e2e/interruptions.e2e.js:32:3 › lost quest request unlocks only after checking the server (10.6s)
+  ✓   9 e2e/interruptions.e2e.js:84:1 › host resumes interrupted audio on step two after refresh (20.1s)
+  ✓  10 e2e/interruptions.e2e.js:124:1 › a lost receipt reconciles the original reject without a second submission (7.8s)
+  ✓  11 e2e/party.e2e.js:22:1 › host transfer survives refresh, extended absence and return (9.7s)
+  ✓  12 e2e/party.e2e.js:61:1 › a second link failure before rejoin acknowledgement preserves the seat (4.0s)
+  ✓  13 e2e/party.e2e.js:100:1 › a frozen guest catches up and can reopen a closed game tab (3.3s)
+  ✓  14 e2e/phone.e2e.js:27:1 › switching away conceals an open role card and private information panel (2.1s)
+  ✓  15 e2e/phone.e2e.js:45:1 › three slow reconnects then an accidental tab close preserve a submitted vote (15.2s)
+  ✓  16 e2e/phone.e2e.js:100:1 › returning after missing the deal restores the correct private card (2.3s)
+  ✓  17 e2e/phone.e2e.js:127:1 › a second tab cannot take an occupied seat and forgetting removes the shortcut (2.8s)
+(node:23289) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  18 e2e/info-panel.e2e.js:17:1 › small-screen game info scrolls independently and keeps tabs and close accessible (4.5s)
+  ✓  19 e2e/multiplayer.e2e.js:25:1 › five players keep private roles across reload, quests and final reveal (18.7s)
+  ✓  20 e2e/multiplayer.e2e.js:28:1 › proposal and assassination recover from a dropped first submission (27.8s)
+  ✓  21 e2e/multiplayer.e2e.js:124:1 › submitted vote and quest card stay private and locked across host reloads (8.7s)
+  ✓  22 e2e/recovery.e2e.js:5:1 › host and voter reconnect together mid-vote without losing their seats or votes (5.7s)
+
+  22 passed (3.3m)

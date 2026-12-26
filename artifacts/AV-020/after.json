@@ -1,0 +1,64 @@
+{
+  "host": "Ada",
+  "order": [
+    "Ben",
+    "Ada",
+    "Eve",
+    "Cam",
+    "Dan"
+  ],
+  "views": [
+    {
+      "name": "Ada",
+      "leader": "Ben",
+      "canPropose": false
+    },
+    {
+      "name": "Ben",
+      "leader": "Ben",
+      "canPropose": true
+    },
+    {
+      "name": "Cam",
+      "leader": "Ben",
+      "canPropose": false
+    },
+    {
+      "name": "Dan",
+      "leader": "Ben",
+      "canPropose": false
+    },
+    {
+      "name": "Eve",
+      "leader": "Ben",
+      "canPropose": false
+    }
+  ],
+  "afterRejection": [
+    {
+      "name": "Ada",
+      "leader": "Ada",
+      "canPropose": true
+    },
+    {
+      "name": "Ben",
+      "leader": "Ada",
+      "canPropose": false
+    },
+    {
+      "name": "Cam",
+      "leader": "Ada",
+      "canPropose": false
+    },
+    {
+      "name": "Dan",
+      "leader": "Ada",
+      "canPropose": false
+    },
+    {
+      "name": "Eve",
+      "leader": "Ada",
+      "canPropose": false
+    }
+  ]
+}

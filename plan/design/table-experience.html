@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Avalon · Table experience</title>
+<style>
+:root { color-scheme: dark; --paper:#f6edd9; --muted:#b0bbae; --pine:#121c16; --panel:#19281e; --line:#38483b; --gold:#e4bb74; --red:#efaa9a; }
+* { box-sizing:border-box; }
+body { margin:0; background:#0d1510; color:var(--paper); font: 15px/1.48 system-ui,sans-serif; }
+button,input { font:inherit; }
+button { cursor:pointer; color:inherit; }
+button:focus-visible,input:focus-visible { outline:3px solid #f0cb88; outline-offset:3px; }
+button:disabled { opacity:.45; cursor:default; }
+.shell { width:min(1130px,100%); margin:auto; display:grid; grid-template-columns:minmax(270px,1fr) 440px; gap:60px; padding:56px 30px; align-items:start; }
+.intro { padding-top:30px; }
+.intro .kicker { color:var(--gold); letter-spacing:.2em; text-transform:uppercase; font-size:12px; font-weight:700; }
+h1,h2,h3 { font-family:Georgia,serif; font-weight:normal; margin:0; line-height:1.1; }
+.intro h1 { font-size:clamp(52px,7vw,92px); letter-spacing:-.065em; }
+.intro p { max-width:38ch; color:var(--muted); }
+nav { max-width:410px; display:grid; grid-template-columns:1fr 1fr; margin:30px 0; gap:8px; }
+nav button { background:transparent; border:1px solid var(--line); border-radius:8px; min-height:48px; text-align:left; padding:9px 12px; font-size:14px; }
+nav button[aria-current="step"] { color:var(--gold); background:#243222; border-color:#89724a; }
+.note { border-top:1px solid var(--line); padding-top:16px; font-size:14px; min-height:75px; }
+.phone { min-height:710px; width:100%; border:1px solid #4b4e3b; border-radius:30px; padding:13px; background:#101a13; box-shadow:0 24px 70px #0007; }
+.screen { min-height:682px; position:relative; overflow:hidden; border-radius:21px; background:var(--pine); display:flex; flex-direction:column; }
+.bar { background:#18241a; display:flex; justify-content:space-between; align-items:center; padding:10px 19px; min-height:50px; border-bottom:1px solid var(--line); }
+.brand { font:bold 18px Georgia,serif; color:var(--gold); }
+.bar button { background:transparent; color:var(--paper); border:1px solid var(--line); border-radius:6px; min-height:32px; padding:3px 9px; }
+.room { color:var(--muted); font-size:12px; letter-spacing:.13em; }
+.hero { min-height:184px; background:linear-gradient(0deg,var(--pine),#121c1618 80%),url("round-table.jpg") center 52%/cover,#2b3b2e; display:flex; flex-direction:column; justify-content:end; padding:20px; }
+.hero.short { min-height:155px; }
+.hero .room { color:#f5d6a0; margin:0 0 7px; }
+.hero h2 { font-size:43px; }
+.content { padding:19px 20px 20px; display:grid; gap:15px; }
+.content h2 { font-size:34px; }
+.content h3 { font-size:23px; }
+.content p { margin:0; }
+.muted { color:var(--muted); }
+.field { padding:11px 12px; color:var(--paper); background:#101911; border:1px solid #5d6657; border-radius:8px; width:100%; min-height:46px; }
+label { display:grid; gap:5px; }
+.btn { min-height:46px; padding:8px 12px; border:1px solid #596858; background:#202f22; border-radius:8px; font-weight:650; width:100%; }
+.primary { background:var(--gold); border-color:var(--gold); color:#201608; }
+.danger { border-color:#956356; background:#3d2521; color:#ffd8cb; }
+.panel { background:var(--panel); border:1px solid var(--line); padding:14px; border-radius:11px; display:grid; gap:8px; }
+.row { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.turns { list-style:none; margin:0; padding:0; display:grid; }
+.turns li { display:flex; align-items:center; min-height:44px; gap:9px; border-bottom:1px solid var(--line); }
+.turns li:last-child { border-bottom:0; }
+.turns li > span:first-child { color:var(--gold); width:20px; text-align:center; font-variant-numeric:tabular-nums; }
+.turns li .name { flex:1; }
+.turns li button { background:#223124; border:1px solid var(--line); min-width:44px; min-height:42px; border-radius:8px; }
+.tag { border:1px solid #857047; background:#413820; color:#f6ce86; border-radius:100px; padding:2px 8px; font-size:12px; white-space:nowrap; }
+.tag.off { color:#f0bbae; border-color:#8d625c; background:#422b27; }
+.chips { display:flex; gap:7px; }
+.chips span { width:34px; height:34px; display:grid; place-items:center; border-radius:50%; border:1px solid var(--line); color:var(--muted); }
+.chips span.now { border-color:var(--gold); color:var(--gold); }
+.sheet { background:#1c2b20; padding:17px; display:grid; gap:15px; border-radius:16px; border:1px solid #4c5d4e; box-shadow:0 -10px 30px #0004; }
+.tabs { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; padding:4px; background:#101b13; border-radius:9px; }
+.tabs button { min-height:42px; border:0; background:transparent; border-radius:7px; }
+.tabs button[aria-pressed="true"] { background:#334332; color:#f4cd88; }
+.seal { height:145px; width:100px; margin:0 auto 4px; border:3px double #c59b57; border-radius:10px; display:grid; place-items:center; background:radial-gradient(ellipse,#563f21,#29271a 68%); color:var(--gold); font-size:26px; }
+.code { color:var(--gold); font:600 37px/1.4 ui-monospace,monospace; letter-spacing:.15em; }
+.pair { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+@media(max-width:780px) { .shell { display:block; padding:16px; max-width:475px; } .intro { padding:0; } .intro h1 { font-size:48px; } .intro p.note { min-height:0; } nav { margin:15px 0; } }
+@media(prefers-reduced-motion:no-preference) { .content { animation:arrive .17s ease-out; } @keyframes arrive { from { opacity:.72; transform:translateY(3px); } to { opacity:1; transform:none; } } }
+</style>
+</head>
+<body>
+<main class="shell">
+  <aside class="intro" lang="zh">
+    <p class="kicker">Avalon · Design preview</p>
+    <h1>同一张圆桌</h1>
+    <p>微信群里的原链接，从第一局用到最后一局。</p>
+    <nav aria-label="预览场景"></nav>
+    <p class="note" id="note"></p>
+  </aside>
+  <div class="phone">
+    <div class="screen" id="screen"></div>
+  </div>
+</main>
+<script>
+const screen = document.querySelector('#screen');
+const nav = document.querySelector('nav');
+const note = document.querySelector('#note');
+const roomLink = 'https://avalon.example/?room=CAME';
+const scenes = {
+  invite: ['微信邀请','点群链接直达 CAME 桌。朋友填昵称入座；共享链接只携带房号。'],
+  lobby: ['大厅排座','以现实圆桌顺时针顺序为准。这里可以调整席位、复制邀请、开始游戏。'],
+  night: ['发牌与夜晚','开局先盖住身份。房主在全桌就绪后启动夜间仪式。'],
+  proposal: ['组队与发言','由本局抽中的首任队长开始。发言沿座次顺时针回绕，换队长后按新队长重新起算。'],
+  ballot: ['组队投票','投票后显示已提交。全员提交以后，结算进入公开历史。'],
+  history: ['投票记录与身份','从组队页打开 Game Info 默认展示历史。点 Role 后还要主动查看；关闭、切换或切后台即收起。'],
+  recovery: ['离线与归座','原设备直接恢复；没有本机席位时，请房主当面核验六位数。'],
+  end: ['终局与再来一局','先看胜负，身份按需亮相。Play Again 沿用原桌、原链接和相对座次。'],
+};
+let seats = ['Ada','Ben','Cam','Dee','Eli'];
+let current = 'invite';
+let leader = 'Dee';
+let tab = 'history';
+let revealed = false;
+let sharing = false;
+let recovery = 'reconnect';
+let removed = false;
+let aborted = false;
+let confirmAbort = false;
+let round = 1;
+let resultRoles = false;
+let copied = false;
+let selected = [];
+let ceremony = false;
+let vote = '';
+const roles = {Ada:'Loyal Servant',Ben:'Loyal Servant',Cam:'Assassin',Dee:'Merlin',Eli:'Minion'};
+
+function go(next) {
+  current = next;
+  tab = 'history';
+  revealed = false;
+  resultRoles = false;
+  confirmAbort = false;
+  render();
+  nav.querySelector('[aria-current="step"]')?.focus({preventScroll:true});
+}
+
+function render() {
+  nav.innerHTML = Object.entries(scenes).map(([id,[label]]) =>
+    '<button data-go="' + id + '"' + (current === id ? ' aria-current="step"' : '') + '>' + label + '</button>').join('');
+  note.textContent = scenes[current][1];
+  screen.innerHTML = '<header class="bar"><span class="brand">Avalon</span><span class="room">CAME · GAME ' + round + '</span>' +
+    (['proposal','ballot'].includes(current) ? '<button data-go="history">Game Info</button>' : '') + '</header>' + views[current]();
+}
+function button(label, action, style = '') {
+  return '<button class="btn ' + style + '" data-action="' + action + '">' + label + '</button>';
+}
+function hero(title, description, short = false) {
+  return '<section class="hero' + (short ? ' short' : '') + '"><p class="room">' + description + '</p><h2>' + title + '</h2></section>';
+}
+function seatList(ordered, mode) {
+  return '<ol class="turns">' + ordered.map((name,index) =>
+    '<li><span>' + (index + 1) + '</span><span class="name">' + name + '</span>' +
+    (mode === 'lobby' ?
+      (name === 'Ada' ? '<span class="tag">Host</span>' : name === 'Eli' && removed ? '<span class="tag off">Offline</span>' : '') +
+      '<button data-action="move:' + index + '" aria-label="Move ' + name + ' up"' + (index === 0 ? ' disabled' : '') + '>↑</button>'
+      : name === leader ? '<span class="tag">Leader</span>' : '') + '</li>').join('') + '</ol>';
+}
+const views = {
+  invite: () => hero('Join the table','ROOM CAME · PRIVATE INVITE') +
+    '<div class="content"><label>Your name<input class="field" value="Dee" autocomplete="off"></label>' +
+    button('Take a seat','join','primary') + '<p class="muted">On this device before? Open the same link to return to your seat.</p></div>',
+  lobby: () => hero('The round table','ROOM CAME',true) + '<div class="content">' +
+    (aborted ? '<p class="tag off" role="status">Last game ended without a winner.</p>' : '') +
+    '<section class="panel"><div class="row"><h3>Clockwise seats</h3><span class="muted">' + seats.length + '/10</span></div>' +
+    seatList(seats,'lobby') + '</section>' +
+    (removed && seats.includes('Eli') ? button('Remove offline seat','remove','danger') : '') +
+    button('Share room link','share') +
+    (sharing ? '<label>Invite link<input id="invite-link" class="field" readonly value="' + roomLink + '"></label>' +
+     button(copied ? 'Link copied' : 'Copy link','copy') : '') +
+    (seats.length >= 5 ? button('Start game','start','primary') : '<p class="muted">A standard game needs at least five players.</p>') + '</div>',
+  night: () => hero(ceremony ? 'Night ceremony' : 'Role reveal', 'GAME ' + round + ' · OPENING', true) +
+    '<div class="content">' + (ceremony ?
+      '<section class="panel"><h3>Eyes closed</h3><p class="muted">The host is guiding the table through the night.</p></section>' + button('Begin the day','day','primary') :
+      (revealed ? '<section class="panel"><h3>Merlin</h3><p>Your role · Good</p></section>' + button('Cover role','role') :
+      '<div class="seal" aria-hidden="true">◆</div>' + button('Reveal role','role')) +
+      button('Begin the night','ceremony','primary')) + '</div>',
+  proposal: () => {
+    const index = seats.indexOf(leader);
+    const ordered = [...seats.slice(index),...seats.slice(0,index)];
+    return '<div class="content"><div class="row"><span class="room">QUEST TRACK</span><div class="chips"><span class="now">1</span><span>2</span><span>3</span><span>4</span><span>5</span></div></div>' +
+      '<h2>Quest proposal</h2><p><strong>' + leader + '</strong> leads the table. Choose 2 players.</p><section class="panel"><h3>Speaking order</h3>' +
+      seatList(ordered,'proposal') + '</section><div class="pair">' +
+      ['Ada','Cam'].map(name => button(name + (selected.includes(name) ? ' ✓' : ''),'pick:' + name)).join('') +
+      '</div>' + (selected.length === 2 ? button('Send proposal','send','primary') : '<button class="btn primary" disabled>Send proposal (' + selected.length + '/2)</button>') + '</div>';
+  },
+  ballot: () => '<div class="content"><p class="room">QUEST 1 · TEAM VOTE</p><h2>Cast your vote</h2>' +
+    '<section class="panel"><h3>Ada and Cam</h3><p class="muted">' + leader + ' proposed this team.</p></section>' +
+    (vote ? '<p class="tag" role="status">Your vote is cast.</p><p class="muted">Waiting for the rest of the table.</p>' +
+      button('View vote history','settle','primary') :
+      '<div class="pair">' + button('Approve','vote:Approve','primary') + button('Reject','vote:Reject') + '</div>') + '</div>',
+  history: () => '<div class="content"><div class="sheet"><div class="row"><h2>Game Info</h2><button class="tag" data-go="proposal" aria-label="Close Game Info">Close</button></div>' +
+    '<div class="tabs">' + ['history','role','room'].map(name => '<button data-action="tab:' + name + '" aria-pressed="' + (tab === name) + '">' + name.charAt(0).toUpperCase() + name.slice(1) + '</button>').join('') + '</div>' +
+    (tab === 'history' ? '<section class="panel"><div class="row"><h3>Quest 1 · Vote</h3><span class="tag">Rejected</span></div><p class="muted">Dee proposed Ada and Cam</p>' +
+    '<ul class="turns">' + seats.map((name,index) => '<li><span>' + (index+1) + '</span><span class="name">' + name + '</span><span class="tag' + (index >= 2 ? ' off' : '') + '">' + (index < 2 ? 'Approve' : 'Reject') + '</span></li>').join('') + '</ul></section>' :
+    tab === 'role' ? (revealed ? '<section class="panel"><h3>Merlin</h3><p>Your role · Good</p><p class="muted">Night vision: Cam and Eli.</p></section>' + button('Cover role','role') :
+    '<div class="seal" aria-hidden="true">◆</div>' + button('Reveal role','role','primary')) :
+    '<section class="panel"><h3>Room CAME</h3><p>Eli · <span class="tag off">Offline</span></p><p class="muted">Eli’s seat is held while they return.</p></section>' + button('End unfinished game','confirm-abort','danger') +
+    (confirmAbort ? '<section class="panel"><p>Return everyone to this lobby? This game will end without a winner.</p><div class="pair">' + button('Cancel','cancel-abort') + button('End game','abort','danger') + '</div></section>' : '')) +
+    '</div></div>',
+  recovery: () => '<div class="content"><section class="panel"><h2>' +
+    (recovery === 'reconnect' ? 'Returning to the table' : recovery === 'code' ? 'Verify your seat' : 'You’re back, Ben') + '</h2>' +
+    (recovery === 'reconnect' ? '<p class="muted">Restoring your seat and checking the latest play.</p>' + button('Connection restored','restored','primary') + button('Simulate a new browser','code') :
+     recovery === 'code' ? '<p>Show this to the host in person.</p><div class="code">174 205</div><p class="muted">Requesting the seat for Ben · CAME</p>' + button('Host verifies seat','restored','primary') :
+     '<p>Your original seat is restored. Your vote is cast.</p>' + button('Open vote history','history','primary')) + '</section></div>',
+  end: () => hero('The light prevails','GAME ' + round + ' · COMPLETE') + '<div class="content"><p>Good won three quests. The Assassin missed Merlin.</p>' +
+    button('Play again','again','primary') + button('Game settings','join') +
+    '<section class="panel"><h3>The unmasking</h3>' +
+    (resultRoles ? '<ul class="turns">' + seats.map((name,index) => '<li><span>' + (index+1) + '</span><span class="name">' + name + '</span><span class="tag">' + roles[name] + '</span></li>').join('') + '</ul>' +
+    button('Hide roles','end-roles') : button('Reveal roles','end-roles')) + '</section></div>',
+};
+
+nav.addEventListener('click', event => {
+  const target = event.target.closest('[data-go]');
+  if (target) go(target.dataset.go);
+});
+screen.addEventListener('click', async event => {
+  const target = event.target.closest('button');
+  if (!target) return;
+  if (target.dataset.go) return go(target.dataset.go);
+  const [action,value] = (target.dataset.action || '').split(':');
+  switch (action) {
+    case 'join': return go('lobby');
+    case 'share': sharing = !sharing; break;
+    case 'copy':
+      try { await navigator.clipboard.writeText(roomLink); copied = true; }
+      catch { document.querySelector('#invite-link')?.select(); return; }
+      break;
+    case 'move': {
+      const index = Number(value);
+      [seats[index-1],seats[index]] = [seats[index],seats[index-1]];
+      break;
+    }
+    case 'start': selected = []; aborted = false; ceremony = false; return go('night');
+    case 'ceremony': revealed = false; ceremony = true; break;
+    case 'day': return go('proposal');
+    case 'pick': selected = selected.includes(value) ? selected.filter(name => name !== value) : [...selected,value]; break;
+    case 'send': vote = ''; return go('ballot');
+    case 'vote': vote = value; break;
+    case 'settle': leader = seats[(seats.indexOf(leader) + 1) % seats.length]; return go('history');
+    case 'tab': tab = value; revealed = false; break;
+    case 'role': revealed = !revealed; break;
+    case 'restored': recovery = 'restored'; break;
+    case 'code': recovery = 'code'; break;
+    case 'history': return go('history');
+    case 'again':
+      if (seats.length < 5 || (removed && seats.includes('Eli'))) return go('lobby');
+      round += 1;
+      selected = [];
+      ceremony = false;
+      leader = seats[(seats.indexOf(leader) + 2) % seats.length];
+      return go('night');
+    case 'end-roles': resultRoles = !resultRoles; break;
+    case 'confirm-abort': confirmAbort = true; break;
+    case 'cancel-abort': confirmAbort = false; break;
+    case 'abort': aborted = true; removed = true; return go('lobby');
+    case 'remove': seats = seats.filter(name => name !== 'Eli'); break;
+  }
+  render();
+  if (action === 'share' && sharing) {
+    const field = document.querySelector('#invite-link');
+    field.focus();
+    field.select();
+  } else {
+    const next = Array.from(screen.querySelectorAll('[data-action]')).find(node => node.dataset.action === target.dataset.action);
+    next?.focus({preventScroll:true});
+  }
+});
+function conceal() {
+  if (!revealed && !resultRoles) return;
+  revealed = false;
+  resultRoles = false;
+  render();
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) conceal(); });
+window.addEventListener('pagehide', conceal);
+render();
+</script>
+</body>
+</html>

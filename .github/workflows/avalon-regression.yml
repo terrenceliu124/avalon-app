@@ -1,0 +1,62 @@
+name: Avalon regression
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    name: ${{ matrix.suite }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: Chromium
+            os: ubuntu-latest
+          - suite: WebKit
+            os: macos-latest
+          - suite: Restart
+            os: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            client/package-lock.json
+            server/package-lock.json
+      - run: npm --prefix server ci
+      - run: npm --prefix client ci
+      - if: matrix.suite == 'Chromium'
+        run: |
+          npm --prefix server test
+          npm --prefix client test
+          npm --prefix client run build
+      - if: matrix.suite != 'WebKit'
+        run: npx playwright install --with-deps chromium
+        working-directory: client
+      - if: matrix.suite == 'WebKit'
+        run: npx playwright install webkit
+        working-directory: client
+      - name: Chromium multiplayer regression
+        if: matrix.suite == 'Chromium'
+        run: npm --prefix client run test:e2e -- --trace off
+        env:
+          E2E_CHANNEL: chromium
+      - name: WebKit mobile regression
+        if: matrix.suite == 'WebKit'
+        run: npm --prefix client run test:e2e -- --config playwright.webkit.config.js --trace off
+      - name: Persist and recover an active room
+        if: matrix.suite == 'Restart'
+        run: npm --prefix client run test:e2e -- --config playwright.restart.config.js --trace off
+        env:
+          E2E_CHANNEL: chromium
